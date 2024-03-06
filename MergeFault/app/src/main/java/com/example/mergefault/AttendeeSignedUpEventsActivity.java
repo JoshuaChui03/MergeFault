@@ -89,7 +89,7 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
                         orgName = doc.getString("OrganizerID");
                         location = doc.getString("Location");
                         dateTime = doc.getDate("DateTime");
-                        attendeeLimit = Integer.parseInt(doc.getString("AttendeeLimit"));
+                        attendeeLimit = 0;  TODO: //Integer.parseInt(doc.getString("AttendeeLimit"));
                         imageURL = Uri.parse(doc.getString("EventPoster"));
                         Log.d("Firestore", String.format("Event(%s, $s) fetched", eventName, orgName));
 
