@@ -31,7 +31,13 @@ public class OrganizerGeneratedQR extends AppCompatActivity {
         continueToCreation.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Intent intent = new Intent(OrganizerGeneratedQR.this, OrganizerAddEventActivity.class);
+
+                // TEMPORARY REMOVAL OF THE SWITCH IN ACTIVITY DUE TO THE BUG
+
+               // Intent intent = new Intent(OrganizerGeneratedQR.this, OrganizerAddEventActivity.class);
+               // startActivity(intent);
+
+                Intent intent = new Intent(OrganizerGeneratedQR.this, OrganizerShareQR.class);
                 startActivity(intent);
             }
         });
