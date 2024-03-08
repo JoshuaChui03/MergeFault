@@ -86,10 +86,10 @@ public class AttendeeMyEventFragment extends DialogFragment {
         attendeeRef.add(data).addOnSuccessListener(new OnSuccessListener<DocumentReference>() {
             @Override
             public void onSuccess(DocumentReference documentReference) {
-                attendeeID = documentReference.get().toString();
+                attendeeID = documentReference.getId();
                 data.put("AttendeeID", attendeeID);
                 documentReference.delete();
-                attendeeRef.document(documentReference.getId()).set(data);
+                attendeeRef.document(attendeeID).set(data);
                 Log.d("attendeeIDBefore", "attendeeid" + attendeeID);
             }
         });
