@@ -43,7 +43,9 @@ public class AttendeeSignUpPage extends AppCompatActivity {
     private Button signUpButton;
     private Button cancelButton;
     private SharedPreferences sharedPreferences;
-
+    /**
+     * this Activity displays event details and a button that signs up attendees to the event
+     */
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -108,6 +110,9 @@ public class AttendeeSignUpPage extends AppCompatActivity {
 
     }
 
+    /**
+     * Adds attendee and their information to the event upon signup button click with a unique ID
+     */
     public void AddAttendee() {
         HashMap<String, Object> data = new HashMap<>();
         data.put("AttendeeName", sharedPreferences.getString("name", ""));
