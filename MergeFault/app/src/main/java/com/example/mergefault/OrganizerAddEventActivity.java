@@ -7,7 +7,6 @@ import android.content.Intent;
 import android.icu.text.DateFormat;
 import android.net.Uri;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
@@ -16,7 +15,9 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.TimePicker;
+import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -57,6 +58,8 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
     private Button editLimitButton;
     private Button createEventButton;
     private Button descriptionButton;
+    private Button cancelButton;
+    private ImageView homeButton;
     private SwitchCompat geoLocSwitch;
     private TextView addressText;
     private TextView limitText;
@@ -65,20 +68,24 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
     private ImageView eventPosterImageView;
     private TextView descriptionText;
     private EditText eventNameEditText;
-    private String eventName;
+    private String eventName = null;
     private String organizerId;
-    private String location;
+    private String location = null;
     private String placeId;
-    private String description;
+    private String description = null;
     private String eventId;
+    private String time = null;
+    private String day = null;
     private Calendar dateTime = Calendar.getInstance();
     private Integer attendeeLimit;
-    private Uri selectedImage;
+    private Uri selectedImage = null;
     private Uri downloadUrl;
+    private Uri tempEventPoster = Uri.parse("https://firebasestorage.googleapis.com/v0/b/eventlisttest-5190e.appspot.com/o/eventPosters%2Feventposter.png?alt=media&token=7b06ed59-eb3b-40a2-acaf-0e3b3aa30b25");
     private FirebaseFirestore db;
     private CollectionReference eventRef;
     private FirebaseStorage firebaseStorage;
     private StorageReference storageRef;
+    private PlacesClient placesClient;
 
     /**
      * This function adds an String address to the corresponding textview and also saves it to location and placeId
@@ -137,6 +144,8 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
         eventNameEditText = findViewById(R.id.eventNameEditText);
         eventPosterImageView = findViewById(R.id.eventPosterImageView);
         createEventButton = findViewById(R.id.createEventButton);
+        cancelButton = findViewById(R.id.cancelButton);
+        homeButton = findViewById(R.id.logoImageView);
 
         Intent recieverIntent = getIntent();
         organizerId = recieverIntent.getStringExtra("OrganizerID");
@@ -147,21 +156,29 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
         firebaseStorage = FirebaseStorage.getInstance();
         storageRef = firebaseStorage.getReference();
 
-        // Define a variable to hold the Places API key.
-        String apiKey = BuildConfig.PLACES_API_KEY;
+        placesClient = Places.createClient(this);
 
-        // Log an error if apiKey is not set.
-        if (TextUtils.isEmpty(apiKey) || apiKey.equals("DEFAULT_API_KEY")) {
-            Log.e("Places test", "No api key");
-            finish();
-            return;
-        }
+        OnBackPressedCallback callback = new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                finish();
+            }
+        };
 
-        // Initialize the SDK
-        Places.initialize(getApplicationContext(), apiKey);
-
-        // Create a new PlacesClient instance
-        PlacesClient placesClient = Places.createClient(this);
+        cancelButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                finish();
+            }
+        });
+        homeButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent intent = new Intent(OrganizerAddEventActivity.this, MainActivity.class);
+                startActivity(intent);
+                finish();
+            }
+        });
 
         editAddressButton.setOnClickListener(new View.OnClickListener() {
             /**
@@ -237,9 +254,13 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
              */
             @Override
             public void onClick(View v) {
-              
                 eventName = eventNameEditText.getText().toString();
-                addEvent(new Event(eventName, organizerId, location,dateTime,attendeeLimit, selectedImage, description, geoLocSwitch.isChecked(),eventId, placeId));
+                if (location != null && day != null && time != null && !eventName.equals("") && selectedImage != null && description != null) {
+                    eventName = eventNameEditText.getText().toString();
+                    addEvent(new Event(eventName, organizerId, location,dateTime,attendeeLimit, selectedImage, description, geoLocSwitch.isChecked(),eventId, placeId));
+                } else {
+                    Toast.makeText(getApplicationContext(), "Please enter all required info", Toast.LENGTH_SHORT).show();
+                }
             }
         });
     }
@@ -252,6 +273,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
         Intent intent = new Intent(OrganizerAddEventActivity.this, OrganizerNewOrReuseQR.class);
         intent.putExtra("EventId", eventId);
         startActivity(intent);
+        //Places.deinitialize();
     }
 
     /**
@@ -298,7 +320,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
         timeText = findViewById(R.id.timeText);
         dateTime.set(Calendar.HOUR_OF_DAY, hourOfDay);
         dateTime.set(Calendar.MINUTE, minute);
-        String time = DateFormat.getPatternInstance(DateFormat.HOUR24_MINUTE).format(dateTime.getTime());
+        time = DateFormat.getPatternInstance(DateFormat.HOUR24_MINUTE).format(dateTime.getTime());
         timeText.setText("Time: " + time);
     }
 
@@ -317,7 +339,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
         dateTime.set(Calendar.YEAR, year);
         dateTime.set(Calendar.MONTH, month);
         dateTime.set(Calendar.DAY_OF_MONTH, dayOfMonth);
-        String day = DateFormat.getDateInstance(DateFormat.MEDIUM).format(dateTime.getTime());
+        day = DateFormat.getDateInstance(DateFormat.MEDIUM).format(dateTime.getTime());
         dayText.setText("Day: " + day);
     }
 
@@ -329,7 +351,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
      * This is the documentReference to event on the firebase
      */
     public void getDownloadUrl(Event event, DocumentReference documentReference){
-        StorageReference eventPosterRef = storageRef.child( event.getEventID() + ".jpg");
+        StorageReference eventPosterRef = storageRef.child( "eventPosters/" + event.getEventID() + ".jpg");
         Log.d("eventPoster", "eventPoster: "+ event.getEventPoster());
         UploadTask uploadTask = eventPosterRef.putFile(event.getEventPoster());
 
@@ -384,6 +406,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
         data.put("Description", event.getDescription());
         data.put("GeoLocOn",event.getGeoLocOn());
         data.put("OrganizerID", event.getOrganizerId());
+        data.put("EventPoster", tempEventPoster);
 
         eventRef.add(data).addOnSuccessListener(new OnSuccessListener<DocumentReference>() {
             /**
