@@ -2,36 +2,34 @@ package com.example.mergefault;
 
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
 import android.net.Uri;
+import android.os.AsyncTask;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 
-import com.google.android.gms.tasks.Continuation;
 import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.OnSuccessListener;
 import com.google.android.gms.tasks.Task;
 import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageReference;
-import com.google.firebase.storage.UploadTask;
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.MultiFormatWriter;
-import com.google.zxing.common.BitMatrix;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Objects;
 
 /**
@@ -45,13 +43,15 @@ public class OrganizerShareQR extends AppCompatActivity {
 
     private String eventId;
 
-    private String pastActivity;
+    private String parentActivity;
 
     private String organizerId;
     private FirebaseFirestore db;
     private CollectionReference eventRef;
     private FirebaseStorage firebaseStorage;
     private StorageReference storageRef;
+    private StorageReference eventCheckInQRRef;
+    private StorageReference eventPromoteQRRef;
     private Bitmap checkInBitmap;
     private Bitmap promoteBitmap;
     private Uri checkInUri;
@@ -70,14 +70,15 @@ public class OrganizerShareQR extends AppCompatActivity {
         cancelButton = findViewById(R.id.cancelButton);
         homeButton = findViewById(R.id.logoImgView);
 
-        db = FirebaseFirestore.getInstance();
-        eventRef = db.collection("events");
 
         firebaseStorage = FirebaseStorage.getInstance();
         storageRef = firebaseStorage.getReference();
 
         // Set click listener for cancel button
-
+        Intent intent = getIntent();
+        eventId = intent.getStringExtra("EventId");
+        organizerId = intent.getStringExtra("OrganizerID");
+        parentActivity = intent.getStringExtra("ParentActivity");
 
         // Set click listener for share check-in button
         shareCheckInButton.setOnClickListener(new View.OnClickListener() {
@@ -116,29 +117,39 @@ public class OrganizerShareQR extends AppCompatActivity {
             }
         });
 
-        Intent intent = getIntent();
-        eventId = intent.getStringExtra("EventId");
-        pastActivity = intent.getStringExtra("PrevActivity");
-        organizerId = intent.getStringExtra("OrganizerID");
-
         cancelButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (pastActivity != null && pastActivity.equals("OrganizerEventOptions")) {
+                if (Objects.equals(parentActivity, "OrganizerEventOptions")) {
                     Intent intent = new Intent(OrganizerShareQR.this, OrganizerEventOptions.class);
                     intent.putExtra("EventId", eventId);
                     intent.putExtra("OrganizerID", organizerId);
                     startActivity(intent);
+                    finish();
                 } else {
-
-                    Intent defaultIntent = new Intent(OrganizerShareQR.this, OrganizerHomeActivity.class);
-                    startActivity(defaultIntent);
+                    Intent intent = new Intent(OrganizerShareQR.this, OrganizerHomeActivity.class);
+                    startActivity(intent);
                     finish();
                 }
-                // Finish the current activity
-                finish();
             }
         });
+        OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (Objects.equals(parentActivity, "OrganizerEventOptions")) {
+                    Intent intent = new Intent(OrganizerShareQR.this, OrganizerEventOptions.class);
+                    intent.putExtra("EventId", eventId);
+                    intent.putExtra("OrganizerID", organizerId);
+                    startActivity(intent);
+                    finish();
+                } else {
+                    Intent intent = new Intent(OrganizerShareQR.this, OrganizerHomeActivity.class);
+                    startActivity(intent);
+                    finish();
+                }
+            }
+        };
+        OrganizerShareQR.this.getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
         homeButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -149,55 +160,26 @@ public class OrganizerShareQR extends AppCompatActivity {
         });
 
         // Generate QR codes for event check-in and promotion
-        checkInBitmap = generateQRCode("CheckIn." + eventId, checkInQRImageView, "CheckIn");
-        promoteBitmap = generateQRCode("Promotion."  + eventId, promoteQRImageView, "Promotion");
-        getDownloadUrl(eventId,checkInUri,"CheckIn");
-        getDownloadUrl(eventId,promoteUri,"Promotion");
-
-    }
-
-    /**
-     * Generate a QR code bitmap for the given content and set it to the specified ImageView.
-     *
-     * @param content    The content to encode into the QR code.
-     * @param imageView  The ImageView to display the QR code.
-     */
-    private Bitmap generateQRCode(String content, ImageView imageView, String type) {
-        Bitmap bitmap = null;
-        MultiFormatWriter multiFormatWriter = new MultiFormatWriter();
-        try {
-            String contentString = String.valueOf(content);
-            BitMatrix bitMatrix = multiFormatWriter.encode(content, BarcodeFormat.QR_CODE, 400, 400);
-            bitmap = toBitmap(bitMatrix);
-            imageView.setImageBitmap(bitmap);
-            imageView.setVisibility(View.VISIBLE);
-            if (Objects.equals(type, "CheckIn")) {
-                checkInUri = bitmapToUri(bitmap);
-            } else if (Objects.equals(type, "Promotion")) {
-                promoteUri = bitmapToUri(bitmap);
+        eventCheckInQRRef = storageRef.child("QRCodes").child("CheckIn/" + eventId + ".png");
+        eventCheckInQRRef.getDownloadUrl().addOnCompleteListener(new OnCompleteListener<Uri>() {
+            @Override
+            public void onComplete(@NonNull Task<Uri> task) {
+                if (task.isSuccessful()) {
+                    Uri uri = task.getResult();
+                    new OrganizerShareQR.DownloadImageFromInternet((ImageView) findViewById(R.id.checkInQRImageView)).execute(uri.toString());
+                }
             }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        return bitmap;
-    }
-
-    /**
-     * Convert a BitMatrix to a Bitmap.
-     *
-     * @param matrix The BitMatrix to convert.
-     * @return The resulting Bitmap.
-     */
-    private Bitmap toBitmap(BitMatrix matrix) {
-        int height = matrix.getHeight();
-        int width = matrix.getWidth();
-        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        for (int x = 0; x < width; x++) {
-            for (int y = 0; y < height; y++) {
-                bitmap.setPixel(x, y, matrix.get(x, y) ? getResources().getColor(R.color.black) : getResources().getColor(R.color.white));
+        });
+        eventPromoteQRRef = storageRef.child("QRCodes").child("Promotion/" + eventId + ".png");
+        eventPromoteQRRef.getDownloadUrl().addOnCompleteListener(new OnCompleteListener<Uri>() {
+            @Override
+            public void onComplete(@NonNull Task<Uri> task) {
+                if (task.isSuccessful()) {
+                    Uri uri = task.getResult();
+                    new OrganizerShareQR.DownloadImageFromInternet((ImageView) findViewById(R.id.promoteQRImageView)).execute(uri.toString());
+                }
             }
-        }
-        return bitmap;
+        });
     }
 
     /**
@@ -266,39 +248,36 @@ public class OrganizerShareQR extends AppCompatActivity {
         // Start the chooser for sharing
         startActivity(Intent.createChooser(shareIntent, "Share QR Code"));
     }
-    public void getDownloadUrl(String eventId, Uri QRUri, String type){
-        StorageReference QRCode = storageRef.child( "QRCodes/" + eventId + type + ".png");
-        UploadTask uploadTask = QRCode.putFile(QRUri);
+    class DownloadImageFromInternet extends AsyncTask<String, Void, Bitmap> {
+        ImageView imageView;
 
-        Task<Uri> urlTask = uploadTask.continueWithTask(new Continuation<UploadTask.TaskSnapshot, Task<Uri>>() {
-            @Override
-            public Task<Uri> then(@NonNull Task<UploadTask.TaskSnapshot> task) throws Exception {
-                if (!task.isSuccessful()) {
-                    throw task.getException();
-                }
+        public DownloadImageFromInternet(ImageView imageView) {
+            this.imageView = imageView;
+        }
 
-                // Continue with the task to get the download URL
-                return QRCode.getDownloadUrl();
+        protected Bitmap doInBackground(String... urls) {
+            String imageURL = urls[0];
+            Bitmap bimage = null;
+            try {
+                InputStream in = new java.net.URL(imageURL).openStream();
+                bimage = BitmapFactory.decodeStream(in);
+            } catch (Exception e) {
+                Log.e("Error Message", e.getMessage());
+                e.printStackTrace();
             }
-        }).addOnCompleteListener(new OnCompleteListener<Uri>() {
-            @Override
-            public void onComplete(@NonNull Task<Uri> task) {
-                if (task.isSuccessful()) {
-                    Uri downloadUrl = task.getResult();
-                    eventRef.document(eventId).update("QRCodes", FieldValue.arrayUnion(downloadUrl)).addOnSuccessListener(new OnSuccessListener<Void>() {
-                        /**
-                         * Switches activity when the event is done updating
-                         * @param unused
-                         * Unused parameter
-                         */
-                        @Override
-                        public void onSuccess(Void unused) {
-                            Toast.makeText(getApplicationContext(),"QR code success", Toast.LENGTH_SHORT).show();
-                        }
-                    });
-                }
+            return bimage;
+        }
+
+        protected void onPostExecute(Bitmap result) {
+            imageView.setImageBitmap(result);
+            if(imageView.equals(checkInQRImageView)) {
+                checkInBitmap = result;
+                checkInUri = bitmapToUri(checkInBitmap);
+            } else if (imageView.equals(promoteQRImageView)) {
+                promoteBitmap = result;
+                promoteUri = bitmapToUri(promoteBitmap);
             }
-        });
+        }
     }
 
 
