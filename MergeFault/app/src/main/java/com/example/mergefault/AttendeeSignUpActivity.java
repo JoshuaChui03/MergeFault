@@ -3,7 +3,6 @@ package com.example.mergefault;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.icu.text.SimpleDateFormat;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -21,6 +20,7 @@ import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.OnSuccessListener;
 import com.google.android.gms.tasks.Task;
 import com.google.firebase.firestore.CollectionReference;
+import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.EventListener;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -28,20 +28,35 @@ import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.google.firebase.firestore.QuerySnapshot;
 import com.google.firebase.messaging.FirebaseMessaging;
+import com.google.firebase.storage.FirebaseStorage;
+import com.google.firebase.storage.StorageReference;
 import com.squareup.picasso.Picasso;
-
+import java.util.Calendar;
+import java.util.Date;
+import org.json.JSONException;
+import org.json.JSONObject;
+import java.io.IOException;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Objects;
+
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
 
 
 /**
  * Activity for attendee sign-up for an event.
  */
 public class AttendeeSignUpActivity extends AppCompatActivity {
-
-    // Event ID
     private String eventId;
+    private String parentActivity;
     private FirebaseFirestore db;
+    private FirebaseStorage firebaseStorage;
     private CollectionReference eventRef;
     private CollectionReference eventAttendeeRef;
     private CollectionReference attendeeRef;
@@ -54,13 +69,18 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
     private ImageView profileImageView;
     private ImageView eventPoster;
     private SharedPreferences sharedPreferences;
+    private ImageView notificationButton;
+    private String eventName;
     /**
+     * @see AttendeeBrowsePostedEventsActivity
      * this Activity displays event details and a button that signs up attendees to the event
      */
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.attendee_signup_for_event);
+
+        // Get the necessary objects from the UI
         location = findViewById(R.id.LocationText);
         description = findViewById(R.id.DescriptionText);
         time = findViewById(R.id.TimeText);
@@ -69,55 +89,87 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
         homeButton = findViewById(R.id.imageView);
         profileImageView = findViewById(R.id.ProfilePicture);
         eventPoster = findViewById(R.id.eventPoster);
-        // Get the intent that started this activity
+        notificationButton = findViewById(R.id.notifBellImageView);
+
+        // Receive eventId and parentActivity from the previous activity
         Intent intent = getIntent();
         eventId = intent.getStringExtra("eventId");
-        Log.d("eventId", "eventId: " + eventId);
+        parentActivity = intent.getStringExtra("parentActivity");
 
+        // Get shared preferences from device
+        sharedPreferences = getSharedPreferences("UserProfile", Context.MODE_PRIVATE);
+
+        // Get instance and reference to the firebase firestore
         db = FirebaseFirestore.getInstance();
         eventRef = db.collection("events");
         attendeeRef = db.collection("attendees");
-        sharedPreferences = getSharedPreferences("UserProfile", Context.MODE_PRIVATE);
         eventAttendeeRef = eventRef.document(eventId).collection("attendees");
 
+        // Get instance to the firebase storage
+        firebaseStorage = FirebaseStorage.getInstance();
+
+        // Loads profile image
         loadProfileImage();
-        eventRef.addSnapshotListener(new EventListener<QuerySnapshot>() {
+
+        // Set up snapshot listener to listen to changes in the selected event on firestore
+        eventRef.document(eventId).get().addOnCompleteListener(new OnCompleteListener<DocumentSnapshot>() {
             @Override
-            public void onEvent(@Nullable QuerySnapshot value, @Nullable FirebaseFirestoreException error) {
-                if (error != null) {
-                    Log.e("Firestore", error.toString());
-                    return;
-                }
-                if (value != null){
-                    for(QueryDocumentSnapshot doc: value) {
-                        if(Objects.equals(doc.getString("EventID"), eventId)) {
+            public void onComplete(@NonNull Task<DocumentSnapshot> task) {
+                if (task.isSuccessful()) {
+                    DocumentSnapshot doc = task.getResult();
+                    if (doc.exists()) {
+                        Date currentTime = Calendar.getInstance().getTime();
+                        if (currentTime.before(doc.getDate("DateTime"))) {
+                            eventName = doc.getString("EventName");
                             location.setText(doc.getString("Location"));
                             description.setText(doc.getString("Description"));
-                            SimpleDateFormat simpleDateFormat = new SimpleDateFormat("yyyy MMM dd hh:mm a z");
-                            String dateString = simpleDateFormat.format(doc.getDate("DateTime"));
-                            time.setText(dateString);
+                            time.setText(doc.getDate("DateTime").toString());
                             if (doc.getString("EventPoster") != null) {
                                 Picasso.get().load(doc.getString("EventPoster")).into(eventPoster);
                             }
+                        } else {
+                            deleteEventAndAssociation(doc, db, firebaseStorage);
                         }
+                    } else {
+                        Toast.makeText(getApplicationContext(), "No event detected", Toast.LENGTH_SHORT).show();
+                        Intent intent = new Intent(AttendeeSignUpActivity.this, AttendeeHomeActivity.class);
+                        startActivity(intent);
+                        finish();
                     }
                 }
             }
         });
+
+        // Set click listener for the "Cancel" button
         cancelButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                switchActivities();
+                if (Objects.equals(parentActivity, "AttendeeHome")) {
+                    Intent intent = new Intent(AttendeeSignUpActivity.this, AttendeeHomeActivity.class);
+                    startActivity(intent);
+                    finish();
+                } else {
+                    switchActivities();
+                }
             }
         });
+
+        // Set what happens when the back button is pressed
         OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                switchActivities();
+                if (Objects.equals(parentActivity, "AttendeeHome")) {
+                    Intent intent = new Intent(AttendeeSignUpActivity.this, AttendeeHomeActivity.class);
+                    startActivity(intent);
+                    finish();
+                } else {
+                    switchActivities();
+                }
             }
         };
         AttendeeSignUpActivity.this.getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
 
+        // Set click listener for the Logo
         homeButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -126,14 +178,31 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
                 finish();
             }
         });
+
+        // Set click listener for the notification icon
+        notificationButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Intent intent = new Intent(AttendeeSignUpActivity.this, AttendeeNotifications.class);
+                startActivity(intent);
+
+            }
+        });
+
+        // Set click listener for the "Sign Up" button
         signUpButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 SubscribeAttendee();
                 AddAttendee();
+                SendNotificationToOrganizer();
+
+
 
             }
         });
+
+        // Set click listener for the profile icon
         profileImageView.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -141,27 +210,46 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
                 startActivityForResult(intent, 0);
             }
         });
-
     }
 
     /**
      * Adds attendee and their information to the event upon signup button click with a unique ID
      */
     public void AddAttendee() {
-        HashMap<String, Object> data = new HashMap<>();
-        data.put("CheckedIn", false);
-        data.put("CheckedInCount", 0);
-        //data.put("AttendeeNotificationPref", attendee.getNotificationPref());
-        //data.put("AttendeeGeolocationPref", attendee.getGeolocationPref());
-        eventAttendeeRef.document(sharedPreferences.getString("attendeeId", null)).set(data).addOnSuccessListener(new OnSuccessListener<Void>() {
+        eventAttendeeRef.document(sharedPreferences.getString("attendeeId", null)).get().addOnCompleteListener(new OnCompleteListener<DocumentSnapshot>() {
             @Override
-            public void onSuccess(Void unused) {
-                attendeeRef.document(sharedPreferences.getString("attendeeId", null)).update("signedInEvents", FieldValue.arrayUnion(eventId));
-                Toast.makeText(getApplicationContext(), "Successfully Signed Up!", Toast.LENGTH_SHORT).show();
-                switchActivities();
+            public void onComplete(@NonNull Task<DocumentSnapshot> task) {
+                if (task.isSuccessful()) {
+                    DocumentSnapshot doc = task.getResult();
+                    if (!doc.exists()) {
+                        HashMap<String, Object> data = new HashMap<>();
+                        data.put("CheckedIn", false);
+                        data.put("CheckedInCount", 0);
+                        attendeeRef.document(sharedPreferences.getString("attendeeId", null)).update("signedInEvents", FieldValue.arrayUnion(eventId)).addOnCompleteListener(new OnCompleteListener<Void>() {
+                            @Override
+                            public void onComplete(@NonNull Task<Void> task) {
+                                eventAttendeeRef.document(sharedPreferences.getString("attendeeId", null)).update(data).addOnCompleteListener(new OnCompleteListener<Void>() {
+                                    @Override
+                                    public void onComplete(@NonNull Task<Void> task) {
+                                        Toast.makeText(getApplicationContext(), "Successfully Signed Up!", Toast.LENGTH_SHORT).show();
+                                        switchActivities();
+                                    }
+                                });
+                            }
+                        });
+                    } else {
+                        Toast.makeText(getApplicationContext(), "Already Signed Up!", Toast.LENGTH_SHORT).show();
+                        switchActivities();
+                    }
+                }
             }
         });
     }
+    /**
+     * Subscribes the attendee to the event's topic for receiving notifications related to the event.
+     * This method subscribes the attendee to a specific topic on Firebase Cloud Messaging (FCM)
+     * to receive notifications about the event.
+     */
     public void SubscribeAttendee(){
         FirebaseMessaging.getInstance().subscribeToTopic(eventId)
                 .addOnCompleteListener(new OnCompleteListener<Void>() {
@@ -180,9 +268,65 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
                         }
                     }
                 });
+    }
+
+    /**
+     * Sends a notification to the organizer of the event upon attendee sign-up.
+     * This method constructs a notification message and sends it to the organizer's device
+     * using Firebase Cloud Messaging (FCM).
+     */
+    public void SendNotificationToOrganizer(){
+        OkHttpClient client = new OkHttpClient();
+        JSONObject json = new JSONObject();
+        String topic = eventId + "_organizer";
+        try {
+            json.put("to", "/topics/" + topic);
+            JSONObject notification = new JSONObject();
+            notification.put("title", eventName);
+            notification.put("body", "You have a new sign-up for your event!");
+            json.put("notification", notification);
+        } catch (JSONException e) {
+            return;
+
+        }
+
+        RequestBody requestBody = RequestBody.create(MediaType.parse("application/json; charset=utf-8"), json.toString());
+
+        Request request = new Request.Builder()
+                .url("https://fcm.googleapis.com/fcm/send")
+                .post(requestBody)
+                .addHeader("Authorization", "key=***REMOVED***:APA91bG2WW61c9h2OVwu4A4eg6wLiHfPGLNTA517lEj-s66ywb6VxLcAGv0jHRKWMy3XLf0oE9vdZUBG7hnqjNZuukAs6FNCkdU8Pj6afTLGPPAKh3wH6aC54ev5OkG0rpqMUVI2Dhr2")
+                .addHeader("Content-Type", "application/json")
+                .build();
+
+        client.newCall(request).enqueue(new Callback() {
+            @Override
+            public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
+                if (response.isSuccessful()) {
+                    String responseBody = response.body().string();
+                    Log.d("FCM_RESPONSE", "Response: " + responseBody);
+
+
+                } else {
+                    String errorResponse = response.body().string();
+                    String status = response.code() + " " + response.message();
+                    Log.e("FCM_RESPONSE", "Unsuccessful response: " + status);
+                    Log.e("FCM_RESPONSE", "Error Body: " + errorResponse);
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call call, @NonNull IOException e) {
+                Log.e("FCM_RESPONSE", "Request failed: " + e.getMessage());
+            }
+        });
 
 
     }
+
+    /**
+     * loads the profile image from the saved user profile
+     */
     private void loadProfileImage() {
         attendeeRef.addSnapshotListener(new EventListener<QuerySnapshot>() {
             @Override
@@ -197,11 +341,68 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
             }
         });
     }
+
+    /**
+     * This switches the activity from this to AttendeeBrowsePostedEventsActivity
+     */
     public void switchActivities() {
         Intent intent = new Intent(AttendeeSignUpActivity.this, AttendeeBrowsePostedEventsActivity.class);
         startActivity(intent);
         finish();
     }
+
+    /**
+     * This method takes a document snapshot, a instance of firestore and an instance of storage to delete all associated data with the event like attendee sub-collections and event poster
+     * @param doc This is the document snapshot of the event from firestore
+     * @param db This is an the instance of the firebase firestore
+     * @param firebaseStorage This is an instance of the firebase storage
+     */
+    private void deleteEventAndAssociation (DocumentSnapshot doc, FirebaseFirestore db, FirebaseStorage firebaseStorage) {
+        CollectionReference eventRef = db.collection("events");
+        CollectionReference attendeeRef = db.collection("attendees");
+        CollectionReference eventAttendeeRef = eventRef.document(doc.getId()).collection("attendees");
+        eventAttendeeRef.get().addOnCompleteListener(new OnCompleteListener<QuerySnapshot>() {
+            @Override
+            public void onComplete(@NonNull Task<QuerySnapshot> task) {
+                if (task.isSuccessful()) {
+                    for (QueryDocumentSnapshot document : task.getResult()) {
+                        eventRef.document(doc.getId()).collection("attendees").document(document.getId()).delete();
+                    }
+                    StorageReference eventPosterRef = firebaseStorage.getReference().child("eventPosters/" + doc.getId() + ".jpg");
+                    eventPosterRef.delete().addOnCompleteListener(new OnCompleteListener<Void>() {
+                        @Override
+                        public void onComplete(@NonNull Task<Void> task) {
+                            eventRef.document(doc.getId()).delete();
+                        }
+                    });
+                }
+            }
+        });
+        attendeeRef.whereArrayContains("signedInEvents", doc.getId()).get().addOnSuccessListener(new OnSuccessListener<QuerySnapshot>() {
+            @Override
+            public void onSuccess(QuerySnapshot querySnapshot) {
+                if (!querySnapshot.isEmpty()) {
+                    List<DocumentSnapshot> attendeesThatSignedUp = querySnapshot.getDocuments();
+                    for (int i = 0; i < attendeesThatSignedUp.size(); i++) {
+                        DocumentSnapshot attendee = attendeesThatSignedUp.get(i);
+                        attendeeRef.document(attendee.getId()).update("signedInEvents", FieldValue.arrayRemove(doc.getId()));
+                    }
+                }
+            }
+        });
+    }
+
+    /**
+     * This method handles what happens after a activity result is made
+     * @param requestCode The integer request code originally supplied to
+     *                    startActivityForResult(), allowing you to identify who this
+     *                    result came from.
+     * @param resultCode The integer result code returned by the child activity
+     *                   through its setResult().
+     * @param data An Intent, which can return result data to the caller
+     *               (various data can be attached to Intent "extras").
+     *
+     */
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
