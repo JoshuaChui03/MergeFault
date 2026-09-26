@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "157304682224",
-    "project_id": "eventlisttest-5190e",
-    "storage_bucket": "eventlisttest-5190e.appspot.com"
+    "project_number": "561283076899",
+    "project_id": "androideventcheckin-c455e",
+    "storage_bucket": "androideventcheckin-c455e.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:157304682224:android:e4041f52316a015f65f435",
+        "mobilesdk_app_id": "1:561283076899:android:c8e195ac6da3b162d13296",
         "android_client_info": {
           "package_name": "com.example.mergefault"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDibaLaxAlbANL4yuFvqbWjHVCbAaTdfvg"
+          "current_key": "AIzaSyDqrdz2iqFcgcFNu81A44mrl4ASBG85p1I"
         }
       ],
       "services": {

@@ -13,45 +13,26 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
-
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
-
 import com.google.android.gms.location.FusedLocationProviderClient;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.OnSuccessListener;
 import com.google.android.gms.tasks.Task;
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FieldValue;
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.QueryDocumentSnapshot;
-import com.google.firebase.firestore.QuerySnapshot;
+import com.google.firebase.firestore.*;
 import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageReference;
 import com.squareup.picasso.Picasso;
 
-import org.json.JSONException;
-import org.json.JSONObject;
-
-import java.io.IOException;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
-
-import okhttp3.Call;
-import okhttp3.Callback;
-import okhttp3.MediaType;
-import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.RequestBody;
-import okhttp3.Response;
 
 /**
  * Activity for attendee check-in at an event.
@@ -327,53 +308,8 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
      * Sends a notification to the organizer of an event using Firebase Cloud Messaging.
      * The notification includes the event name and a message indicating a new check-in for the event.
      */
-    public void SendNotificationToOrganizer(){
-        OkHttpClient client = new OkHttpClient();
-        JSONObject json = new JSONObject();
-        String topic = eventId + "_organizer";
-        try {
-            json.put("to", "/topics/" + topic);
-            JSONObject notification = new JSONObject();
-            notification.put("title", eventName);
-            notification.put("body", "You have a new check-in for your event!");
-            json.put("notification", notification);
-        } catch (JSONException e) {
-            return;
-
-        }
-
-        RequestBody requestBody = RequestBody.create(MediaType.parse("application/json; charset=utf-8"), json.toString());
-
-        Request request = new Request.Builder()
-                .url("https://fcm.googleapis.com/fcm/send")
-                .post(requestBody)
-                .addHeader("Authorization", "key=***REMOVED***:APA91bG2WW61c9h2OVwu4A4eg6wLiHfPGLNTA517lEj-s66ywb6VxLcAGv0jHRKWMy3XLf0oE9vdZUBG7hnqjNZuukAs6FNCkdU8Pj6afTLGPPAKh3wH6aC54ev5OkG0rpqMUVI2Dhr2")
-                .addHeader("Content-Type", "application/json")
-                .build();
-
-        client.newCall(request).enqueue(new Callback() {
-            @Override
-            public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-                if (response.isSuccessful()) {
-                    String responseBody = response.body().string();
-                    Log.d("FCM_RESPONSE", "Response: " + responseBody);
-
-
-                } else {
-                    String errorResponse = response.body().string();
-                    String status = response.code() + " " + response.message();
-                    Log.e("FCM_RESPONSE", "Unsuccessful response: " + status);
-                    Log.e("FCM_RESPONSE", "Error Body: " + errorResponse);
-                }
-            }
-
-            @Override
-            public void onFailure(@NonNull Call call, @NonNull IOException e) {
-                Log.e("FCM_RESPONSE", "Request failed: " + e.getMessage());
-            }
-        });
-
-
+    public void SendNotificationToOrganizer() {
+        Log.w("FCM", "Client-side notification sending disabled. Use trusted backend.");
     }
 }
 

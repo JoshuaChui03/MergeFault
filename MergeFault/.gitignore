@@ -17,3 +17,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Local API keys
+secrets.properties

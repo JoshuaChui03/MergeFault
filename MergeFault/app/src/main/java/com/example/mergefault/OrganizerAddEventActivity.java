@@ -1,6 +1,5 @@
 package com.example.mergefault;
 
-import android.app.Activity;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
@@ -32,10 +31,10 @@ import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.OnSuccessListener;
 import com.google.android.gms.tasks.Task;
 import com.google.android.libraries.places.api.Places;
-import com.google.android.libraries.places.api.model.Place;
 import com.google.android.libraries.places.api.net.PlacesClient;
-import com.google.android.libraries.places.widget.Autocomplete;
-import com.google.android.libraries.places.widget.model.AutocompleteActivityMode;
+import com.google.android.libraries.places.api.model.AutocompletePrediction;
+import com.google.android.libraries.places.widget.PlaceAutocomplete;
+import com.google.android.libraries.places.widget.PlaceAutocompleteActivity;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -44,11 +43,9 @@ import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageReference;
 import com.google.firebase.storage.UploadTask;
 
-import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.List;
 
 /**
  * This is the activity where the organizer creates an event
@@ -150,8 +147,10 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
             @Override
             public void onClick(View v) {
                 // Start the autocomplete intent.
-                List<Place.Field> fields = Arrays.asList(Place.Field.ID, Place.Field.NAME);
-                Intent intent = new Autocomplete.IntentBuilder(AutocompleteActivityMode.OVERLAY, fields).build(OrganizerAddEventActivity.this);
+                Intent intent =
+                        new PlaceAutocomplete.IntentBuilder()
+                                .build(OrganizerAddEventActivity.this);
+
                 startAutocomplete.launch(intent);
 
             }
@@ -247,21 +246,35 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
     /**
      * This method opens the Autocomplete activity and calls addAddress with the selected placeName and placeId
      */
-    private final ActivityResultLauncher<Intent> startAutocomplete = registerForActivityResult(
-            new ActivityResultContracts.StartActivityForResult(),
-            result -> {
-                if (result.getResultCode() == Activity.RESULT_OK) {
-                    Intent intent = result.getData();
-                    if (intent != null) {
-                        Place place = Autocomplete.getPlaceFromIntent(intent);
-                        addAddress(place.getName(), place.getId());
-                        Log.d("places", "Place: " + place.getName() + place.getId());
+    private final ActivityResultLauncher<Intent> startAutocomplete =
+            registerForActivityResult(
+                    new ActivityResultContracts.StartActivityForResult(),
+                    result -> {
+                        Intent intent = result.getData();
+
+                        if (intent != null &&
+                                result.getResultCode() ==
+                                        PlaceAutocompleteActivity.RESULT_OK) {
+
+                            AutocompletePrediction prediction =
+                                    PlaceAutocomplete.getPredictionFromIntent(intent);
+
+                            String address =
+                                    prediction.getFullText(null).toString();
+
+                            String selectedPlaceId =
+                                    prediction.getPlaceId();
+
+                            Log.d(
+                                    "places",
+                                    "Place: " + address +
+                                            " ID: " + selectedPlaceId
+                            );
+
+                            addAddress(address, selectedPlaceId);
+                        }
                     }
-                } else if (result.getResultCode() == Activity.RESULT_CANCELED) {
-                    // The user canceled the operation.
-                    Log.d("places", "User canceled autocomplete");
-                }
-            });
+            );
 
     /**
      * This method opens the image picker and stores the imageUri into selected Image as well as sets the eventPosterImageView to the selected image

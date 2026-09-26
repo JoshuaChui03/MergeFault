@@ -174,14 +174,37 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
      * @return The resulting Bitmap.
      */
     private Bitmap toBitmap(BitMatrix matrix) {
-        int height = matrix.getHeight();
         int width = matrix.getWidth();
-        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        for (int x = 0; x < width; x++) {
-            for (int y = 0; y < height; y++) {
-                bitmap.setPixel(x, y, matrix.get(x, y) ? getResources().getColor(R.color.black) : getResources().getColor(R.color.white));
+        int height = matrix.getHeight();
+
+        int[] pixels = new int[width * height];
+
+        for (int y = 0; y < height; y++) {
+            int offset = y * width;
+
+            for (int x = 0; x < width; x++) {
+                pixels[offset + x] = matrix.get(x, y)
+                        ? android.graphics.Color.BLACK
+                        : android.graphics.Color.WHITE;
             }
         }
+
+        Bitmap bitmap = Bitmap.createBitmap(
+                width,
+                height,
+                Bitmap.Config.ARGB_8888
+        );
+
+        bitmap.setPixels(
+                pixels,
+                0,
+                width,
+                0,
+                0,
+                width,
+                height
+        );
+
         return bitmap;
     }
 

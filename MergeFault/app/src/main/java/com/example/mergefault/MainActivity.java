@@ -45,7 +45,10 @@ public class MainActivity extends AppCompatActivity {
         }
 
         if (!Places.isInitialized()) {
-            Places.initialize(getApplicationContext(), apiKey);
+            Places.initializeWithNewPlacesApiEnabled(
+                    getApplicationContext(),
+                    apiKey
+            );
         }
 
         // Set OnClickListener for attendeeButton
