@@ -15,7 +15,7 @@
 local.properties
 
 # Android Studio / IntelliJ
-.idea/
+**/.idea/
 
 # macOS
-.DS_Store
+**/.DS_Store
