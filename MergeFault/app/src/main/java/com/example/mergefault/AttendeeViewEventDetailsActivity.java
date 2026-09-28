@@ -10,19 +10,12 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
-
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
-
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.EventListener;
-import com.google.firebase.firestore.FieldValue;
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.FirebaseFirestoreException;
-import com.google.firebase.firestore.QueryDocumentSnapshot;
-import com.google.firebase.firestore.QuerySnapshot;
+import com.google.android.gms.tasks.Task;
+import com.google.firebase.firestore.*;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.squareup.picasso.Picasso;
 
@@ -109,15 +102,61 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
             }
         });
 
-        // Set click listener for the notification switch
-        notifySwitch.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                //implement notification stuff
-                Intent intent = new Intent(AttendeeViewEventDetailsActivity.this, AttendeeSignedUpEventsActivity.class);
-                startActivity(intent);
-                finish();
+        String notificationPreferenceKey = "notifications_" + eventId;
+
+        // Attendees are subscribed when they sign up, so default to ON.
+        notifySwitch.setChecked(
+                sharedPreferences.getBoolean(notificationPreferenceKey, true)
+        );
+
+        notifySwitch.setOnClickListener(v -> {
+            boolean notificationsEnabled = notifySwitch.isChecked();
+
+            Task<Void> topicTask;
+
+            if (notificationsEnabled) {
+                topicTask = FirebaseMessaging.getInstance()
+                        .subscribeToTopic(eventId);
+            } else {
+                topicTask = FirebaseMessaging.getInstance()
+                        .unsubscribeFromTopic(eventId);
             }
+
+            // Prevent repeated taps while Firebase updates the topic subscription.
+            notifySwitch.setEnabled(false);
+
+            topicTask.addOnCompleteListener(task -> {
+                notifySwitch.setEnabled(true);
+
+                if (task.isSuccessful()) {
+                    sharedPreferences.edit()
+                            .putBoolean(notificationPreferenceKey, notificationsEnabled)
+                            .apply();
+
+                    Toast.makeText(
+                            AttendeeViewEventDetailsActivity.this,
+                            notificationsEnabled
+                                    ? "Event notifications enabled"
+                                    : "Event notifications disabled",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                } else {
+                    // Firebase failed, so restore the previous visual state.
+                    notifySwitch.setChecked(!notificationsEnabled);
+
+                    Toast.makeText(
+                            AttendeeViewEventDetailsActivity.this,
+                            "Unable to update notification preference",
+                            Toast.LENGTH_SHORT
+                    ).show();
+
+                    Log.e(
+                            "FCM",
+                            "Failed to update topic subscription",
+                            task.getException()
+                    );
+                }
+            });
         });
 
         // Set click listener for the "Cancel" button
@@ -146,9 +185,14 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
             @Override
             public void onClick(View v) {
                 FirebaseMessaging.getInstance().unsubscribeFromTopic(eventId);
+
+                sharedPreferences.edit()
+                        .remove("notifications_" + eventId)
+                        .apply();
+
                 eventAttendeeRef.document(sharedPreferences.getString("attendeeId", "")).delete();
                 attendeeRef.document(sharedPreferences.getString("attendeeId", "")).update("signedInEvents", FieldValue.arrayRemove(eventId));
-                Toast.makeText(getApplicationContext(), "Withdrew sign up", Toast.LENGTH_SHORT);
+                Toast.makeText(getApplicationContext(), "Withdrew sign up", Toast.LENGTH_SHORT).show();
                 Intent intent = new Intent(AttendeeViewEventDetailsActivity.this, AttendeeSignedUpEventsActivity.class);
                 startActivity(intent);
                 finish();

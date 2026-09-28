@@ -34,6 +34,9 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 
+import com.google.android.gms.location.Priority;
+import com.google.android.gms.tasks.CancellationTokenSource;
+
 /**
  * Activity for attendee check-in at an event.
  */
@@ -191,26 +194,47 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
      * This method retrieves the device's location and records it using recordLocation method
      */
     private void getLocation() {
-        // Check for either ACCESS_FINE_LOCATION or ACCESS_COARSE_LOCATION permission
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-                ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+        if (ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED) {
 
-            fusedLocationClient.getLastLocation()
+            CancellationTokenSource cancellationTokenSource =
+                    new CancellationTokenSource();
+
+            fusedLocationClient.getCurrentLocation(
+                            Priority.PRIORITY_HIGH_ACCURACY,
+                            cancellationTokenSource.getToken()
+                    )
                     .addOnSuccessListener(this, location -> {
                         if (location != null) {
-                            // Location retrieved, now record it
                             recordLocation(location);
                         } else {
-                            Toast.makeText(this, "No last known location", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(
+                                    this,
+                                    "Unable to determine current location",
+                                    Toast.LENGTH_SHORT
+                            ).show();
                         }
                     })
                     .addOnFailureListener(this, e -> {
-                        // Handle failure to get location
-                        Toast.makeText(this, "Failed to get location: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                        Toast.makeText(
+                                this,
+                                "Failed to get location: " + e.getMessage(),
+                                Toast.LENGTH_SHORT
+                        ).show();
                     });
+
         } else {
-            // Permission not granted, request it
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, LOCATION_PERMISSION_REQUEST_CODE);
+            ActivityCompat.requestPermissions(
+                    this,
+                    new String[]{Manifest.permission.ACCESS_FINE_LOCATION},
+                    LOCATION_PERMISSION_REQUEST_CODE
+            );
         }
     }
 

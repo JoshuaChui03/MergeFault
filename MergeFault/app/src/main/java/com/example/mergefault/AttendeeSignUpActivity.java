@@ -240,12 +240,15 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
                         if (task.isSuccessful()) {
                             // Subscription successful
                             Log.d("Subscribe","Successfully subscribed to topic: " + eventId);
+                            sharedPreferences.edit()
+                                    .putBoolean("notifications_" + eventId, true)
+                                    .apply();
                         } else {
                             // Subscription failed
                             Log.d("Subscribe","Failed to subscribe to topic: " + eventId);
                             Exception e = task.getException();
                             if (e != null) {
-                                e.printStackTrace();
+                                Log.e("Subscribe", "Topic subscription failed", e);
                             }
                         }
                     }

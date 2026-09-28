@@ -14,6 +14,8 @@ import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 
+import java.util.HashMap;
+
 /**
  * Activity class responsible for sending notifications to participants of an event.
  * It retrieves necessary event details and sends a notification to the specified event topic on FCM.
@@ -101,13 +103,34 @@ public class OrganizerEventNotification extends AppCompatActivity {
      * @param title The title of the notification.
      * @param eventID The ID of the event, used to specify the topic for FCM.
      */
-    public void sendNotification(String message, String title, String eventID){
-        Log.w("FCM", "Client-side notification sending disabled. Use trusted backend.");
+    public void sendNotification(String message, String title, String eventID) {
+        HashMap<String, Object> notificationRequest = new HashMap<>();
+        notificationRequest.put("message", message);
 
-        runOnUiThread(() -> {
-            setText.setVisibility(View.VISIBLE);
-            setText.setText("Notification sending is temporarily unavailable.");
-        });
+        db.collection("events")
+                .document(eventID)
+                .collection("notificationRequests")
+                .add(notificationRequest)
+                .addOnSuccessListener(documentReference -> {
+                    setText.setVisibility(View.VISIBLE);
+                    setText.setText("Notification sent successfully.");
+
+                    Log.d(
+                            "Notification",
+                            "Notification request created: "
+                                    + documentReference.getId()
+                    );
+                })
+                .addOnFailureListener(e -> {
+                    setText.setVisibility(View.VISIBLE);
+                    setText.setText("Failed to send notification.");
+
+                    Log.e(
+                            "Notification",
+                            "Failed to create notification request",
+                            e
+                    );
+                });
     }
 
 
