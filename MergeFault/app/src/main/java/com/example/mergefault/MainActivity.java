@@ -73,10 +73,8 @@ public class MainActivity extends AppCompatActivity {
         adminButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                // Start AdminHomeActivity when adminButton is clicked
-                Intent intent = new Intent(MainActivity.this, QRCodeScannerActivity.class);
-                intent.putExtra("parentActivity", "Main");
-                startActivityForResult(intent,1);
+                Intent intent = new Intent(MainActivity.this, AdminHomeActivity.class);
+                startActivity(intent);
             }
         });
     }
