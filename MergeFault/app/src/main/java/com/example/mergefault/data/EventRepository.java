@@ -108,6 +108,36 @@ public class EventRepository {
     }
 
     /**
+     * Checks whether an attendee is currently signed up for an event.
+     *
+     * @param eventId Firestore document ID of the event
+     * @param attendeeId Firestore document ID of the attendee
+     * @return a Task containing true when the attendee document exists under the event
+     */
+    public Task<Boolean> isAttendeeSignedUp(
+            String eventId,
+            String attendeeId
+    ) {
+        return eventsRef
+                .document(eventId)
+                .collection("attendees")
+                .document(attendeeId)
+                .get()
+                .continueWith(task -> {
+                    if (!task.isSuccessful()) {
+                        Exception error = task.getException();
+
+                        if (error != null) {
+                            throw error;
+                        }
+                    }
+
+                    DocumentSnapshot attendeeDocument = task.getResult();
+                    return attendeeDocument != null && attendeeDocument.exists();
+                });
+    }
+
+    /**
      * Deletes an event and the application data associated with it.
      *
      * This includes attendee documents under the event, notification requests,

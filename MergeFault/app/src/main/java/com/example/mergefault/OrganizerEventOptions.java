@@ -3,7 +3,6 @@ package com.example.mergefault;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -14,21 +13,15 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.OnSuccessListener;
 import com.google.android.gms.tasks.Task;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.QueryDocumentSnapshot;
-import com.google.firebase.firestore.QuerySnapshot;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageReference;
+import com.example.mergefault.data.EventRepository;
 import com.squareup.picasso.Picasso;
 
 import java.util.Calendar;
 import java.util.Date;
-import java.util.List;
 
 /**
  * This activity shows the selected event with more options to be done to this event
@@ -49,7 +42,7 @@ public class OrganizerEventOptions extends AppCompatActivity {
     private Event event;
     private String organizerId;
     private ImageView eventPosterImageView;
-    private FirebaseStorage firebaseStorage;
+    private EventRepository eventRepository;
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -76,8 +69,8 @@ public class OrganizerEventOptions extends AppCompatActivity {
         db = FirebaseFirestore.getInstance();
         eventRef = db.collection("events");
 
-        // Get instance to the firebase storage
-        firebaseStorage = FirebaseStorage.getInstance();
+        // Shared event data operations
+        eventRepository = new EventRepository();
 
         // Getting the selected event's details from firestore
         eventRef.document(eventId).get().addOnCompleteListener(new OnCompleteListener<DocumentSnapshot>() {
@@ -178,21 +171,29 @@ public class OrganizerEventOptions extends AppCompatActivity {
         removeButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                eventRef.document(eventId).get().addOnCompleteListener(new OnCompleteListener<DocumentSnapshot>() {
-                    @Override
-                    public void onComplete(@NonNull Task<DocumentSnapshot> task) {
-                        if (task.isSuccessful()) {
-                            DocumentSnapshot doc = task.getResult();
-                            deleteQRs(eventId, firebaseStorage);
-                            deleteEventAndAssociation(doc, db, firebaseStorage);
-                            Toast.makeText(getApplicationContext(),"Event Deleted",Toast.LENGTH_SHORT).show();
-                            Intent intent = new Intent(OrganizerEventOptions.this, OrganizerViewEventsActivity.class);
+                eventRepository.deleteEvent(eventId)
+                        .addOnSuccessListener(unused -> {
+                            Toast.makeText(
+                                    getApplicationContext(),
+                                    "Event Deleted",
+                                    Toast.LENGTH_SHORT
+                            ).show();
+
+                            Intent intent = new Intent(
+                                    OrganizerEventOptions.this,
+                                    OrganizerViewEventsActivity.class
+                            );
                             intent.putExtra("OrganizerID", organizerId);
                             startActivity(intent);
                             finish();
-                        }
-                    }
-                });
+                        })
+                        .addOnFailureListener(error ->
+                                Toast.makeText(
+                                        getApplicationContext(),
+                                        "Failed to delete event",
+                                        Toast.LENGTH_SHORT
+                                ).show()
+                        );
             }
         });
 
@@ -265,67 +266,4 @@ public class OrganizerEventOptions extends AppCompatActivity {
         return event;
     }
 
-    /**
-     * This method takes a document snapshot, a instance of firestore and an instance of storage to delete all associated data with the event like attendee sub-collections and event poster
-     * @param doc This is the document snapshot of the event from firestore
-     * @param db This is an the instance of the firebase firestore
-     * @param firebaseStorage This is an instance of the firebase storage
-     */
-    private void deleteEventAndAssociation (DocumentSnapshot doc, FirebaseFirestore db, FirebaseStorage firebaseStorage) {
-        CollectionReference eventRef = db.collection("events");
-        CollectionReference attendeeRef = db.collection("attendees");
-        CollectionReference eventAttendeeRef = eventRef.document(doc.getId()).collection("attendees");
-        eventAttendeeRef.get().addOnCompleteListener(new OnCompleteListener<QuerySnapshot>() {
-            @Override
-            public void onComplete(@NonNull Task<QuerySnapshot> task) {
-                if (task.isSuccessful()) {
-                    for (QueryDocumentSnapshot document : task.getResult()) {
-                        eventRef.document(doc.getId()).collection("attendees").document(document.getId()).delete();
-                    }
-                    StorageReference eventPosterRef = firebaseStorage.getReference().child( "eventPosters/" + doc.getId() + ".jpg");
-                    eventPosterRef.delete().addOnCompleteListener(new OnCompleteListener<Void>() {
-                        @Override
-                        public void onComplete(@NonNull Task<Void> task) {
-                            eventRef.document(doc.getId()).delete();
-                        }
-                    });
-                }
-            }
-        });
-        attendeeRef.whereArrayContains("signedInEvents", doc.getId()).get().addOnSuccessListener(new OnSuccessListener<QuerySnapshot>() {
-            @Override
-            public void onSuccess(QuerySnapshot querySnapshot) {
-                if (!querySnapshot.isEmpty()) {
-                    List<DocumentSnapshot> attendeesThatSignedUp =  querySnapshot.getDocuments();
-                    for (int i = 0; i < attendeesThatSignedUp.size(); i++) {
-                        DocumentSnapshot attendee = attendeesThatSignedUp.get(i);
-                        attendeeRef.document(attendee.getId()).update("signedInEvents", FieldValue.arrayRemove(doc.getId()));
-                    }
-                }
-            }
-        });
-    }
-
-    /**
-     * This method takes an eventId and a storage instance and finds and deletes the check in and promotion qrs associated with them
-     * @param eventId This is the string eventId of the qrs that are going to be deleted
-     * @param firebaseStorage This is a instance of the storage
-     */
-    private void deleteQRs (String eventId, FirebaseStorage firebaseStorage) {
-        StorageReference eventCheckInQRRef = firebaseStorage.getReference().child( "QRCodes").child("CheckIn/" + eventId + ".png");
-        StorageReference eventPromotionQRRef = firebaseStorage.getReference().child( "QRCodes").child("Promotion/" + eventId + ".png");
-        eventCheckInQRRef.delete().addOnCompleteListener(new OnCompleteListener<Void>() {
-            @Override
-            public void onComplete(@NonNull Task<Void> task) {
-                eventPromotionQRRef.delete().addOnCompleteListener(new OnCompleteListener<Void>() {
-                    @Override
-                    public void onComplete(@NonNull Task<Void> task) {
-                        Log.d("QRCodes", "Deleted");
-                    }
-                });
-            }
-        });
-    }
 }
-
-
