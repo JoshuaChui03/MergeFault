@@ -2,7 +2,6 @@ package com.example.mergefault;
 
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -12,27 +11,20 @@ import android.widget.ImageView;
 import android.widget.ListView;
 
 import androidx.activity.OnBackPressedCallback;
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.OnSuccessListener;
-import com.google.android.gms.tasks.Task;
+import com.example.mergefault.data.EventRepository;
 import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.EventListener;
-import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
+import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.google.firebase.firestore.QuerySnapshot;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageReference;
 import com.squareup.picasso.Picasso;
 
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 
@@ -47,13 +39,12 @@ public class AttendeeBrowsePostedEventsActivity extends AppCompatActivity {
     private EventArrayAdapter eventArrayAdapter;
     private ImageView homeIcon;
     private ArrayList<Event> eventDataList;
-    private FirebaseFirestore db;
-    private CollectionReference eventRef;
     private CollectionReference attendeeRef;
-    private FirebaseStorage firebaseStorage;
-    private Event event;
+    private EventRepository eventRepository;
+    private ListenerRegistration eventsListenerRegistration;
     private Button cancelButton;
     private ImageView notificationButton;
+
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -69,13 +60,9 @@ public class AttendeeBrowsePostedEventsActivity extends AppCompatActivity {
         // Get shared preferences from device
         sharedPreferences = getSharedPreferences("UserProfile", MODE_PRIVATE);
 
-        // Get instance and reference to the firebase firestore
-        db = FirebaseFirestore.getInstance();
-        eventRef = db.collection("events");
-        attendeeRef = db.collection("attendees");
-
-        // Get instance to the firebase storage
-        firebaseStorage = FirebaseStorage.getInstance();
+        // Profile data remains attendee-specific; event data is handled by EventRepository.
+        attendeeRef = FirebaseFirestore.getInstance().collection("attendees");
+        eventRepository = new EventRepository();
 
         // Set up events array adapter and link it to the listview
         eventDataList = new ArrayList<Event>();
@@ -85,29 +72,50 @@ public class AttendeeBrowsePostedEventsActivity extends AppCompatActivity {
         // Loads profile image
         loadProfileImage();
 
-        // Set up snapshot listener to listen to changes in the event collection on firestore
-        eventRef.addSnapshotListener(new EventListener<QuerySnapshot>() {
-            @Override
-            public void onEvent(@Nullable QuerySnapshot value, @Nullable FirebaseFirestoreException error) {
-                if (error != null) {
-                    Log.e("Firestore", error.toString());
-                    return;
-                }
-                if (value != null) {
-                    eventDataList.clear();
-                    for (QueryDocumentSnapshot doc : value) {
-                        Date currentDate = Calendar.getInstance().getTime();
-                        if (currentDate.before(doc.getDate("DateTime"))) {
-                            event = getEventFromDoc(doc);
-                            eventDataList.add(event);
-                        } else {
-                            deleteEventAndAssociation(doc, db , firebaseStorage);
+        // Listen for event changes through the repository.
+        eventsListenerRegistration = eventRepository.listenToEvents(
+                new EventRepository.EventsListener() {
+                    @Override
+                    public void onEventsChanged(List<Event> events) {
+                        eventDataList.clear();
+                        Date currentDate = new Date();
+
+                        for (Event event : events) {
+                            if (event.getDateTime() == null) {
+                                Log.w(
+                                        "Firestore",
+                                        "Skipping event with no DateTime: " +
+                                                event.getEventID()
+                                );
+                                continue;
+                            }
+
+                            if (currentDate.before(event.getDateTime().getTime())) {
+                                eventDataList.add(event);
+                            } else {
+                                eventRepository.deleteEvent(event.getEventID())
+                                        .addOnFailureListener(error ->
+                                                Log.e(
+                                                        "Firestore",
+                                                        "Failed to delete expired event",
+                                                        error
+                                                )
+                                        );
+                            }
                         }
+
+                        eventArrayAdapter.notifyDataSetChanged();
                     }
-                    eventArrayAdapter.notifyDataSetChanged();
-                }
-            }
-        });
+
+                    @Override
+                    public void onError(Exception error) {
+                        Log.e(
+                                "Firestore",
+                                "Failed to listen for events",
+                                error
+                        );
+                    }
+                });
 
         // Set click listener for Logo
         homeIcon.setOnClickListener(new View.OnClickListener() {
@@ -191,78 +199,12 @@ public class AttendeeBrowsePostedEventsActivity extends AppCompatActivity {
         });
     }
 
-    /**
-     * This method takes a document snapshot and creates and returns a new event from data gathered in firebase
-     * @param doc This is the document snapshot of the event from firestore
-     * @return Returns an event that is created from firebase data
-     */
-    private Event getEventFromDoc (DocumentSnapshot doc) {
-        Event event = new Event();
-        event.setEventName(doc.getString("EventName"));
-        event.setOrganizerId(doc.getString("OrganizerID"));
-        event.setLocation(doc.getString("Location"));
-        event.setPlaceId(doc.getString("PlaceID"));
-        Date dateTime = doc.getDate("DateTime");
-        if (doc.getString("AttendeeLimit") != null) {
-            event.setAttendeeLimit(Integer.parseInt(doc.getString("AttendeeLimit")));
-        } else {
-            event.setAttendeeLimit(null);
+    @Override
+    protected void onDestroy() {
+        if (eventsListenerRegistration != null) {
+            eventsListenerRegistration.remove();
         }
-        if (doc.getString("EventPoster") != null) {
-            event.setEventPoster(Uri.parse(doc.getString("EventPoster")));
-        } else {
-            event.setEventPoster(null);
-        }
-        event.setDescription(doc.getString("Description"));
-        event.setGeoLocOn(doc.getBoolean("GeoLocOn"));
-        event.setEventID(doc.getId());
-
-        Calendar date = Calendar.getInstance();
-        date.setTime(dateTime);
-        event.setDateTime(date);
-
-        return event;
-    }
-
-    /**
-     * This method takes a document snapshot, a instance of firestore and an instance of storage to delete all associated data with the event like attendee sub-collections and event poster
-     * @param doc This is the document snapshot of the event from firestore
-     * @param db This is an the instance of the firebase firestore
-     * @param firebaseStorage This is an instance of the firebase storage
-     */
-    private void deleteEventAndAssociation (DocumentSnapshot doc, FirebaseFirestore db, FirebaseStorage firebaseStorage) {
-        CollectionReference eventRef = db.collection("events");
-        CollectionReference attendeeRef = db.collection("attendees");
-        CollectionReference eventAttendeeRef = eventRef.document(doc.getId()).collection("attendees");
-        eventAttendeeRef.get().addOnCompleteListener(new OnCompleteListener<QuerySnapshot>() {
-            @Override
-            public void onComplete(@NonNull Task<QuerySnapshot> task) {
-                if (task.isSuccessful()) {
-                    for (QueryDocumentSnapshot document : task.getResult()) {
-                        eventRef.document(doc.getId()).collection("attendees").document(document.getId()).delete();
-                    }
-                    StorageReference eventPosterRef = firebaseStorage.getReference().child( "eventPosters/" + doc.getId() + ".jpg");
-                    eventPosterRef.delete().addOnCompleteListener(new OnCompleteListener<Void>() {
-                        @Override
-                        public void onComplete(@NonNull Task<Void> task) {
-                            eventRef.document(doc.getId()).delete();
-                        }
-                    });
-                }
-            }
-        });
-        attendeeRef.whereArrayContains("signedInEvents", doc.getId()).get().addOnSuccessListener(new OnSuccessListener<QuerySnapshot>() {
-            @Override
-            public void onSuccess(QuerySnapshot querySnapshot) {
-                if (!querySnapshot.isEmpty()) {
-                    List<DocumentSnapshot> attendeesThatSignedUp =  querySnapshot.getDocuments();
-                    for (int i = 0; i < attendeesThatSignedUp.size(); i++) {
-                        DocumentSnapshot attendee = attendeesThatSignedUp.get(i);
-                        attendeeRef.document(attendee.getId()).update("signedInEvents", FieldValue.arrayRemove(doc.getId()));
-                    }
-                }
-            }
-        });
+        super.onDestroy();
     }
 
     /**
@@ -285,4 +227,3 @@ public class AttendeeBrowsePostedEventsActivity extends AppCompatActivity {
         }
     }
 }
-

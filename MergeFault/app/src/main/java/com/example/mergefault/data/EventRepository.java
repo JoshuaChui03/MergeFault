@@ -108,6 +108,35 @@ public class EventRepository {
     }
 
     /**
+     * Loads a single event by its Firestore document ID.
+     *
+     * @param eventId Firestore document ID of the event
+     * @return a Task containing the mapped Event, or null when it no longer exists
+     */
+    public Task<Event> getEvent(String eventId) {
+        return eventsRef
+                .document(eventId)
+                .get()
+                .continueWith(task -> {
+                    if (!task.isSuccessful()) {
+                        Exception error = task.getException();
+
+                        if (error != null) {
+                            throw error;
+                        }
+                    }
+
+                    DocumentSnapshot document = task.getResult();
+
+                    if (document == null || !document.exists()) {
+                        return null;
+                    }
+
+                    return getEventFromDocument(document);
+                });
+    }
+
+    /**
      * Checks whether an attendee is currently signed up for an event.
      *
      * @param eventId Firestore document ID of the event
