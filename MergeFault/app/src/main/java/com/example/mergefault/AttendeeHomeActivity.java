@@ -17,11 +17,8 @@ import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.Task;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.EventListener;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.FirebaseFirestoreException;
-import com.google.firebase.firestore.QueryDocumentSnapshot;
-import com.google.firebase.firestore.QuerySnapshot;
+import com.example.mergefault.data.AttendeeRepository;
 import com.squareup.picasso.Picasso;
 
 import java.util.Objects;
@@ -39,6 +36,7 @@ public class AttendeeHomeActivity extends AppCompatActivity {
     private SharedPreferences sharedPreferences;
     private FirebaseFirestore db;
     private CollectionReference attendeeRef;
+    private AttendeeRepository attendeeRepository;
     private Boolean hasProfile = false;
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -58,6 +56,7 @@ public class AttendeeHomeActivity extends AppCompatActivity {
         // Get instance and reference to the firebase firestore
         db = FirebaseFirestore.getInstance();
         attendeeRef = db.collection("attendees");
+        attendeeRepository = new AttendeeRepository();
 
         // Loads profile image
         loadProfileImage();
@@ -148,23 +147,33 @@ public class AttendeeHomeActivity extends AppCompatActivity {
      * loads the profile image from the saved user profile
      */
     private void loadProfileImage() {
-        attendeeRef.addSnapshotListener(new EventListener<QuerySnapshot>() {
-            @Override
-            public void onEvent(@Nullable QuerySnapshot value, @Nullable FirebaseFirestoreException error) {
-                if (value != null){
-                    for (QueryDocumentSnapshot doc : value) {
-                        if (doc.getId().equals(sharedPreferences.getString("attendeeId", null))) {
-                            if (doc.getString("AttendeeProfile") != null) {
-                                Picasso.get().load(doc.getString("AttendeeProfile")).into(profileImageView);
-                            } else {
-                                Log.d("no imageurl", "clear");
-                                sharedPreferences.edit().putString("imageUri", null).apply();
-                            }
-                        }
+        String attendeeId = sharedPreferences.getString("attendeeId", null);
+
+        if (attendeeId == null) {
+            return;
+        }
+
+        attendeeRepository
+                .getProfileImageUrl(attendeeId)
+                .addOnSuccessListener(imageUrl -> {
+                    if (imageUrl != null && !imageUrl.isEmpty()) {
+                        Picasso.get()
+                                .load(imageUrl)
+                                .into(profileImageView);
+                    } else {
+                        Log.d("no imageurl", "clear");
+                        sharedPreferences.edit()
+                                .putString("imageUri", null)
+                                .apply();
                     }
-                }
-            }
-        });
+                })
+                .addOnFailureListener(error ->
+                        Log.e(
+                                "Firestore",
+                                "Failed to load attendee profile image",
+                                error
+                        )
+                );
     }
 
     /**
