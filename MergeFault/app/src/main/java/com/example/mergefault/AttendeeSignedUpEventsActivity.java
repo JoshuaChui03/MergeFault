@@ -14,14 +14,9 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.mergefault.data.AttendeeRepository;
 import com.example.mergefault.data.EventRepository;
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.EventListener;
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.ListenerRegistration;
-import com.google.firebase.firestore.QueryDocumentSnapshot;
-import com.google.firebase.firestore.QuerySnapshot;
 import com.squareup.picasso.Picasso;
 
 import java.util.ArrayList;
@@ -38,7 +33,7 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
     private ListView signedUpEventsList;
     private EventArrayAdapter eventArrayAdapter;
     private ArrayList<Event> signedUpEventDataList;
-    private CollectionReference attendeeRef;
+    private AttendeeRepository attendeeRepository;
     private EventRepository eventRepository;
     private ListenerRegistration eventsListenerRegistration;
     private ImageView homeIcon;
@@ -61,8 +56,7 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
         // Get shared preferences from device
         sharedPreferences = getSharedPreferences("UserProfile", MODE_PRIVATE);
 
-        // Profile data remains attendee-specific; event data is handled by EventRepository.
-        attendeeRef = FirebaseFirestore.getInstance().collection("attendees");
+        attendeeRepository = new AttendeeRepository();
         eventRepository = new EventRepository();
 
         // Loads profile image
@@ -211,19 +205,28 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
      * loads the profile image from the saved user profile
      */
     private void loadProfileImage() {
-        attendeeRef.addSnapshotListener(new EventListener<QuerySnapshot>() {
-            @Override
-            public void onEvent(@Nullable QuerySnapshot value, @Nullable FirebaseFirestoreException error) {
-                for (QueryDocumentSnapshot doc : value) {
-                    if (doc.getId().equals(sharedPreferences.getString("attendeeId", null))) {
-                        if (doc.getString("AttendeeProfile") != null) {
-                            Picasso.get().load(doc.getString("AttendeeProfile")).into(profileImageView);
+        String attendeeId = sharedPreferences.getString("attendeeId", null);
 
-                        }
+        if (attendeeId == null) {
+            return;
+        }
+
+        attendeeRepository
+                .getProfileImageUrl(attendeeId)
+                .addOnSuccessListener(imageUrl -> {
+                    if (imageUrl != null && !imageUrl.isEmpty()) {
+                        Picasso.get()
+                                .load(imageUrl)
+                                .into(profileImageView);
                     }
-                }
-            }
-        });
+                })
+                .addOnFailureListener(error ->
+                        Log.e(
+                                "Firestore",
+                                "Failed to load attendee profile image",
+                                error
+                        )
+                );
     }
 
     @Override
