@@ -27,13 +27,12 @@ import androidx.appcompat.widget.SwitchCompat;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.OnSuccessListener;
-import com.google.android.gms.tasks.Task;
 import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentReference;
-import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.SetOptions;
+import com.google.firebase.storage.FirebaseStorage;
+import com.google.firebase.storage.StorageException;
+import com.google.firebase.storage.StorageReference;
 import com.squareup.picasso.Picasso;
 
 import java.util.HashMap;
@@ -190,11 +189,48 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
      * This method deletes the attendees profile picture
      */
     private void deleteProfilePicture() {
-        //imageViewProfile.setImageResource(R.id.d);
+        if (attendeeId == null) {
+            resetProfilePicture();
+            return;
+        }
+
+        StorageReference profileImageRef = FirebaseStorage
+                .getInstance()
+                .getReference()
+                .child("attendeeProfileImages/" + attendeeId + ".jpg");
+
+        profileImageRef
+                .delete()
+                .addOnSuccessListener(unused -> resetProfilePicture())
+                .addOnFailureListener(error -> {
+                    if (error instanceof StorageException
+                            && ((StorageException) error).getErrorCode()
+                            == StorageException.ERROR_OBJECT_NOT_FOUND) {
+                        resetProfilePicture();
+                        return;
+                    }
+
+                    Log.e(
+                            "ProfileImage",
+                            "Failed to delete profile image",
+                            error
+                    );
+                    Toast.makeText(
+                            this,
+                            "Could not delete profile picture",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                });
+    }
+
+    private void resetProfilePicture() {
         imageViewProfile.setImageResource(R.drawable.pfp);
         imageUri = null;
-        Toast.makeText(this, "Profile picture deleted", Toast.LENGTH_SHORT).show();
-
+        Toast.makeText(
+                this,
+                "Profile picture deleted",
+                Toast.LENGTH_SHORT
+        ).show();
     }
 
     /**
@@ -334,49 +370,96 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         geoLocChecked = geoLocSwitch.isChecked();
         notifChecked = notifSwitch.isChecked();
 
+        if (attendeeId == null) {
+            attendeeId = attendeesRef.document().getId();
+        }
+
         if (imageUri == null) {
-            Picasso.get().load(url + name).into(imageViewProfile);
-            imageUri = Uri.parse(url + name);
+            saveProfileWithImageUrl(url + name);
+            return;
         }
-        Picasso.get().load(imageUri).into(imageViewProfile);
 
-        if (attendeeId != null) {
-            DocumentReference doc = attendeesRef.document(attendeeId);
-            doc.get().addOnCompleteListener(new OnCompleteListener<DocumentSnapshot>() {
-                @Override
-                public void onComplete(@NonNull Task<DocumentSnapshot> task) {
-                    if (task.isSuccessful()) {
-                        DocumentSnapshot document = task.getResult();
-                        if (document.exists()) {
-                            Log.d("LoadProfile", "attendee in firebase");
-                            doc.update("AttendeeProfile", imageUri);
-                            doc.update("AttendeeName", name);
-                            doc.update("AttendeePhoneNumber", phonenumber);
-                            doc.update("AttendeeEmail", email);
-                            doc.update("geoLocChecked", geoLocChecked);
-                            doc.update("notifChecked", notifChecked);
-                            saveProfileData(getApplicationContext(), name, email, imageUri, phonenumber, geoLocChecked, notifChecked, attendeeId);
+        String scheme = imageUri.getScheme();
+        boolean isLocalImage = "content".equalsIgnoreCase(scheme)
+                || "file".equalsIgnoreCase(scheme);
+
+        if (!isLocalImage) {
+            saveProfileWithImageUrl(imageUri.toString());
+            return;
+        }
+
+        StorageReference profileImageRef = FirebaseStorage
+                .getInstance()
+                .getReference()
+                .child("attendeeProfileImages/" + attendeeId + ".jpg");
+
+        profileImageRef
+                .putFile(imageUri)
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
+                        Exception error = task.getException();
+                        if (error != null) {
+                            throw error;
                         }
+                        throw new IllegalStateException(
+                                "Failed to upload attendee profile image"
+                        );
                     }
-                }
-            });
-        } else {
-            HashMap<String, Object> data = new HashMap<>();
-            data.put("AttendeeProfile", imageUri);
-            data.put("AttendeeName", name);
-            data.put("AttendeePhoneNumber", phonenumber);
-            data.put("AttendeeEmail", email);
-            data.put("geoLocChecked", geoLocChecked);
-            data.put("notifChecked", notifChecked);
-            attendeesRef.add(data).addOnSuccessListener(new OnSuccessListener<DocumentReference>() {
-                @Override
-                public void onSuccess(DocumentReference documentReference) {
-                    attendeeId = documentReference.getId();
-                    saveProfileData(getApplicationContext(), name, email, imageUri, phonenumber, geoLocChecked, notifChecked, attendeeId);
-                }
-            });
-        }
 
+                    return profileImageRef.getDownloadUrl();
+                })
+                .addOnSuccessListener(downloadUri ->
+                        saveProfileWithImageUrl(downloadUri.toString())
+                )
+                .addOnFailureListener(error -> {
+                    Log.e("ProfileImage", "Failed to upload profile image", error);
+                    Toast.makeText(
+                            getApplicationContext(),
+                            "Could not upload profile picture",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                });
+    }
+
+    /**
+     * Saves the attendee profile using a remotely accessible profile-image URL.
+     *
+     * @param profileImageUrl HTTPS URL for the attendee profile image
+     */
+    private void saveProfileWithImageUrl(String profileImageUrl) {
+        imageUri = Uri.parse(profileImageUrl);
+
+        HashMap<String, Object> data = new HashMap<>();
+        data.put("AttendeeProfile", profileImageUrl);
+        data.put("AttendeeName", name);
+        data.put("AttendeePhoneNumber", phonenumber);
+        data.put("AttendeeEmail", email);
+        data.put("geoLocChecked", geoLocChecked);
+        data.put("notifChecked", notifChecked);
+
+        attendeesRef
+                .document(attendeeId)
+                .set(data, SetOptions.merge())
+                .addOnSuccessListener(unused ->
+                        saveProfileData(
+                                getApplicationContext(),
+                                name,
+                                email,
+                                imageUri,
+                                phonenumber,
+                                geoLocChecked,
+                                notifChecked,
+                                attendeeId
+                        )
+                )
+                .addOnFailureListener(error -> {
+                    Log.e("Profile", "Failed to save attendee profile", error);
+                    Toast.makeText(
+                            getApplicationContext(),
+                            "Could not save profile",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                });
     }
 
     /**
