@@ -10,15 +10,15 @@
 
     <TextView
         android:id="@+id/continueAsFollowing"
-        android:layout_width="325sp"
-        android:layout_height="125sp"
+        android:layout_width="325dp"
+        android:layout_height="125dp"
         android:layout_gravity="center_vertical"
         android:layout_marginTop="104dp"
         android:background="@drawable/rounded_corner_view"
         android:backgroundTint="#F7B2C8A6"
         android:fontFamily="sans-serif-black"
-        android:paddingStart="20sp"
-        android:paddingEnd="20sp"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
         android:gravity="center"
         android:includeFontPadding="false"
         android:text="@string/please_continue_as_one_of_the_following"
@@ -34,8 +34,8 @@
 
     <Button
         android:id="@+id/attendeeButton"
-        android:layout_width="250sp"
-        android:layout_height="75sp"
+        android:layout_width="250dp"
+        android:layout_height="75dp"
         android:backgroundTint="#9A8FBF"
         android:text="ATTENDEE"
         android:textColor="@color/white"
@@ -48,8 +48,8 @@
 
     <Button
         android:id="@+id/adminButton"
-        android:layout_width="250sp"
-        android:layout_height="75sp"
+        android:layout_width="250dp"
+        android:layout_height="75dp"
         android:backgroundTint="#9A8FBF"
         android:text="ADMINISTRATOR"
         android:textSize="17sp"
@@ -63,8 +63,8 @@
 
     <Button
         android:id="@+id/organizerButton"
-        android:layout_width="250sp"
-        android:layout_height="75sp"
+        android:layout_width="250dp"
+        android:layout_height="75dp"
         android:backgroundTint="#9A8FBF"
         android:text="ORGANIZER"
         android:textSize="17sp"
@@ -78,7 +78,7 @@
     <ImageView
         android:id="@+id/homeScreenLogo"
         android:layout_width="wrap_content"
-        android:layout_height="100sp"
+        android:layout_height="100dp"
         android:src="@drawable/logo"
         app:layout_constraintBottom_toTopOf="@+id/continueAsFollowing"
         app:layout_constraintEnd_toEndOf="parent"
