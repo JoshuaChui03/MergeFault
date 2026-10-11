@@ -122,7 +122,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                 if (!editTextName.getText().toString().equals("") && !editTextEmail.getText().toString().equals("")) {
                     saveProfile();
                 } else {
-                    Toast.makeText(getApplicationContext(), "Did not enter all required info, Profile not saved", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(getApplicationContext(), "Please enter all required information. Profile not saved.", Toast.LENGTH_SHORT).show();
                     setResult(RESULT_CANCELED);
                     finish();
                 }
@@ -137,7 +137,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                 if (!editTextName.getText().toString().equals("") && !editTextEmail.getText().toString().equals("")) {
                     saveProfile();
                 } else {
-                    Toast.makeText(getApplicationContext(), "Did not enter all required info, Profile not saved", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(getApplicationContext(), "Please enter all required information. Profile not saved.", Toast.LENGTH_SHORT).show();
                     setResult(RESULT_CANCELED);
                     finish();
                 }
@@ -169,7 +169,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                 requestLocationPermission();
             } else {
                 geoLocSwitch.setChecked(false);
-                Toast.makeText(this, "No permission please manage in settings", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Permission denied. Please manage permissions in Settings.", Toast.LENGTH_SHORT).show();
             }
         });
 
@@ -180,7 +180,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
 
             } else {
                 notifSwitch.setChecked(false);
-                Toast.makeText(this, "No permission please manage in settings", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Permission denied. Please manage permissions in Settings.", Toast.LENGTH_SHORT).show();
             }
         });
     }

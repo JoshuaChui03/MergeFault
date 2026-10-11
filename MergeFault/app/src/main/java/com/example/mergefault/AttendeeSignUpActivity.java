@@ -238,9 +238,9 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
                                 data.put("CheckedInCount", 0);
                                 attendeeRef.document(sharedPreferences.getString("attendeeId", null)).update("signedInEvents", FieldValue.arrayUnion(eventId));
                                 eventAttendeeRef.document(sharedPreferences.getString("attendeeId", null)).set(data);
-                                Toast.makeText(getApplicationContext(), "Successfully Signed Up!", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(getApplicationContext(), "Signed up successfully!", Toast.LENGTH_SHORT).show();
                             } else {
-                                Toast.makeText(getApplicationContext(), "Already Signed Up!", Toast.LENGTH_SHORT).show();
+                                Toast.makeText(getApplicationContext(), "Already signed up.", Toast.LENGTH_SHORT).show();
                             }
                             return null;
                         }

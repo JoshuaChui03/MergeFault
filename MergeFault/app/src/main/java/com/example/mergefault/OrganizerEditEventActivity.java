@@ -102,7 +102,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity implements Tim
         cancelButton = findViewById(R.id.cancelButton);
         homeButton = findViewById(R.id.logoImageView);
         descriptionButton = findViewById(R.id.descriptionSetButton);
-        descriptionButton.setText("Edit Desc");
+        descriptionButton.setText("Edit Description");
         eventPosterImageView = findViewById(R.id.eventPosterImageView);
         geoLocSwitch = findViewById(R.id.switch1);
         addressText = findViewById(R.id.locationText);
@@ -162,7 +162,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity implements Tim
                         if (attendeeLimit != null) {
                             limitText.setText("Limit: " + attendeeLimit);
                         } else {
-                            limitText.setText("Attendee Limit: Null");
+                            limitText.setText("Attendee Limit: None");
                         }
                         descriptionText.setText("Description: " + description);
                         eventNameEditText.setText(eventName);

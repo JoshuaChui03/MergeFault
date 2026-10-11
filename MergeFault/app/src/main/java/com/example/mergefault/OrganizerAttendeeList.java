@@ -118,8 +118,8 @@ public class OrganizerAttendeeList extends AppCompatActivity{
                                 attendeeArrayAdapter.notifyDataSetChanged();
 
                                 eventCheckInCount += checkInCount;
-                                checkInText.setText("Check-In Count: " + eventCheckInCount);
-                                signUpText.setText("Sign-Up Count: " + eventSignUpCount);
+                                checkInText.setText("Check-in Count: " + eventCheckInCount);
+                                signUpText.setText("Sign-up Count: " + eventSignUpCount);
 
 
                             }
