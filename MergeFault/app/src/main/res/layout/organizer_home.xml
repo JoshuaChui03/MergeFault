@@ -48,7 +48,7 @@
         android:layout_width="250sp"
         android:layout_height="70sp"
         android:backgroundTint="#9A8FBF"
-        android:text="View my Events"
+        android:text="View My Events"
         android:textColor="@color/white"
         android:textSize="17sp"
         android:textStyle="bold|italic"
