@@ -50,7 +50,7 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="84dp"
         android:backgroundTint="@color/black"
-        android:text="Event Notificaitons"
+        android:text="Event Notifications"
         android:textColor="@color/black"
         android:textSize="25sp"
         android:textStyle="bold|italic"

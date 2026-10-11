@@ -80,7 +80,7 @@
         android:layout_marginEnd="4dp"
         android:autoSizeTextType="uniform"
         android:backgroundTint="@color/black"
-        android:text="Ensure notifications are turned on to recieve notifications about event."
+        android:text="Ensure notifications are turned on to receive event notifications."
         android:textColor="@color/black"
         android:textSize="14sp"
         android:gravity="center"
