@@ -9,7 +9,7 @@
     <ImageView
         android:id="@+id/logoImgView"
         android:layout_width="wrap_content"
-        android:layout_height="100sp"
+        android:layout_height="100dp"
         android:src="@drawable/logo"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -17,7 +17,7 @@
 
     <TextView
         android:id="@+id/checkInQRText"
-        android:layout_width="400sp"
+        android:layout_width="400dp"
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="This is your check-in QR code. Guests of your events can check in by scanning this QR code."
@@ -30,7 +30,7 @@
 
     <TextView
         android:id="@+id/promoteQRText"
-        android:layout_width="400sp"
+        android:layout_width="400dp"
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="This is your promotional QR. This QR code links to your event details in the app."
@@ -64,8 +64,8 @@
 
     <Button
         android:id="@+id/shareCheckInButton"
-        android:layout_width="250sp"
-        android:layout_height="70sp"
+        android:layout_width="250dp"
+        android:layout_height="70dp"
         android:backgroundTint="#9A8FBF"
         android:text="Share Check-In QR"
         android:textColor="@color/white"
@@ -77,8 +77,8 @@
 
     <Button
         android:id="@+id/sharePromoteButton"
-        android:layout_width="250sp"
-        android:layout_height="70sp"
+        android:layout_width="250dp"
+        android:layout_height="70dp"
         android:backgroundTint="#9A8FBF"
         android:text="Share Promotional QR"
         android:textColor="@color/white"
@@ -90,8 +90,8 @@
 
     <Button
         android:id="@+id/shareBoth"
-        android:layout_width="250sp"
-        android:layout_height="70sp"
+        android:layout_width="250dp"
+        android:layout_height="70dp"
         android:backgroundTint="#9A8FBF"
         android:text="Share Both"
         android:textColor="@color/white"
