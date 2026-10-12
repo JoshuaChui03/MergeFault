@@ -9,7 +9,7 @@
     <ImageView
         android:id="@+id/logoImageView"
         android:layout_width="wrap_content"
-        android:layout_height="100sp"
+        android:layout_height="100dp"
         android:src="@drawable/logo"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -27,8 +27,8 @@
 
     <Button
         android:id="@+id/eventDetailsButton"
-        android:layout_width="250sp"
-        android:layout_height="70sp"
+        android:layout_width="250dp"
+        android:layout_height="70dp"
         android:backgroundTint="#9A8FBF"
         android:text="Event Details"
         android:textColor="@color/white"
@@ -40,8 +40,8 @@
 
     <Button
         android:id="@+id/sendNotifButton"
-        android:layout_width="250sp"
-        android:layout_height="70sp"
+        android:layout_width="250dp"
+        android:layout_height="70dp"
         android:backgroundTint="#9A8FBF"
         android:text="Send Notification"
         android:textColor="@color/white"
@@ -53,8 +53,8 @@
 
     <Button
         android:id="@+id/checkinMapButton"
-        android:layout_width="250sp"
-        android:layout_height="70sp"
+        android:layout_width="250dp"
+        android:layout_height="70dp"
         android:backgroundTint="#9A8FBF"
         android:text="View Check-In Map"
         android:textColor="@color/white"
@@ -67,8 +67,8 @@
 
     <Button
         android:id="@+id/attendeeListButton"
-        android:layout_width="250sp"
-        android:layout_height="70sp"
+        android:layout_width="250dp"
+        android:layout_height="70dp"
         android:layout_marginTop="20dp"
         android:backgroundTint="#9A8FBF"
         android:text="Attendee List"
@@ -104,8 +104,8 @@
         app:layout_constraintEnd_toStartOf="@+id/cancelButton" />
     <Button
         android:id="@+id/shareQR"
-        android:layout_width="250sp"
-        android:layout_height="70sp"
+        android:layout_width="250dp"
+        android:layout_height="70dp"
         android:backgroundTint="#9A8FBF"
         android:text="Share QR"
         android:textColor="@color/white"

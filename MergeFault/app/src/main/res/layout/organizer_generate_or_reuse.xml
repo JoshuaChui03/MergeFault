@@ -9,7 +9,7 @@
     <ImageView
         android:id="@+id/logoImgView"
         android:layout_width="wrap_content"
-        android:layout_height="100sp"
+        android:layout_height="100dp"
         android:src="@drawable/logo"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -17,7 +17,7 @@
 
     <TextView
         android:id="@+id/organizerTextView"
-        android:layout_width="100sp"
+        android:layout_width="100dp"
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="Organizer"
@@ -30,8 +30,8 @@
 
     <Button
         android:id="@+id/generateNewButton"
-        android:layout_width="250sp"
-        android:layout_height="70sp"
+        android:layout_width="250dp"
+        android:layout_height="70dp"
         android:backgroundTint="#9A8FBF"
         android:text="Generate New QR"
         android:textColor="@color/white"
@@ -44,8 +44,8 @@
 
     <Button
         android:id="@+id/continueButton"
-        android:layout_width="250sp"
-        android:layout_height="70sp"
+        android:layout_width="250dp"
+        android:layout_height="70dp"
         android:backgroundTint="#9A8FBF"
         android:text="Reuse Existing QR"
         android:textColor="@color/white"
