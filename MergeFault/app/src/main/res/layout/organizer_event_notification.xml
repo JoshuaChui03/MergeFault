@@ -46,7 +46,7 @@
 
     <TextView
         android:id="@+id/eventNotificationsText"
-        android:layout_width="300sp"
+        android:layout_width="300dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="84dp"
         android:backgroundTint="@color/black"
@@ -75,7 +75,7 @@
 
     <TextView
         android:id="@+id/dayText"
-        android:layout_width="300sp"
+        android:layout_width="300dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="4dp"
         android:backgroundTint="@color/black"
