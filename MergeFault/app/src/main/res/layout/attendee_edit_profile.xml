@@ -17,7 +17,7 @@
     <ImageView
         android:id="@+id/imageView2"
         android:layout_width="200dp"
-        android:layout_height="100sp"
+        android:layout_height="100dp"
         android:src="@drawable/logo"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -43,7 +43,7 @@
 
     <TextView
         android:id="@+id/editProfilePictureButton"
-        android:layout_width="130sp"
+        android:layout_width="130dp"
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="Edit Profile Picture"
@@ -56,8 +56,8 @@
 
     <EditText
         android:id="@+id/editPhoneNumber"
-        android:layout_width="250sp"
-        android:layout_height="70sp"
+        android:layout_width="250dp"
+        android:layout_height="70dp"
         android:backgroundTint="#9A8FBF"
         android:hint="Phone Number"
         android:textColor="@color/black"
@@ -70,8 +70,8 @@
 
     <EditText
         android:id="@+id/editEmailText"
-        android:layout_width="250sp"
-        android:layout_height="70sp"
+        android:layout_width="250dp"
+        android:layout_height="70dp"
         android:backgroundTint="#9A8FBF"
         android:hint="Email"
         android:textColor="@color/black"
@@ -83,8 +83,8 @@
 
     <EditText
         android:id="@+id/editAttendeeName"
-        android:layout_width="250sp"
-        android:layout_height="70sp"
+        android:layout_width="250dp"
+        android:layout_height="70dp"
         android:backgroundTint="#9A8FBF"
         android:hint="Name"
         android:textColor="@color/black"
@@ -107,7 +107,7 @@
     <androidx.appcompat.widget.SwitchCompat
         android:id="@+id/geolocationTrackSwitch"
         android:layout_width="wrap_content"
-        android:layout_height="50sp"
+        android:layout_height="50dp"
         android:text="Geolocation Tracking"
         android:textColor="@color/black"
         android:textSize="20sp"
@@ -118,7 +118,7 @@
     <androidx.appcompat.widget.SwitchCompat
         android:id="@+id/notifSwitch"
         android:layout_width="wrap_content"
-        android:layout_height="50sp"
+        android:layout_height="50dp"
         android:text="Notification Preference"
         android:textColor="@color/black"
         android:textSize="20sp"
