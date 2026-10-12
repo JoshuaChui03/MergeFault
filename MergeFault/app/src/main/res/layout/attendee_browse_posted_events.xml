@@ -10,7 +10,7 @@
     <ImageView
         android:id="@+id/imageView"
         android:layout_width="200dp"
-        android:layout_height="100sp"
+        android:layout_height="100dp"
         android:src="@drawable/logo"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -35,7 +35,7 @@
 
     <TextView
         android:id="@+id/postedEventsText"
-        android:layout_width="150sp"
+        android:layout_width="150dp"
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="Posted Events"
