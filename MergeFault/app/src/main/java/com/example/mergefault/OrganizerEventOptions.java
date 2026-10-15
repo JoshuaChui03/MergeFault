@@ -245,8 +245,9 @@ public class OrganizerEventOptions extends AppCompatActivity {
         event.setLocation(doc.getString("Location"));
         event.setPlaceId(doc.getString("PlaceID"));
         Date dateTime = doc.getDate("DateTime");
-        if (doc.getString("AttendeeLimit") != null) {
-            event.setAttendeeLimit(Integer.parseInt(doc.getString("AttendeeLimit")));
+        Long attendeeLimit = doc.getLong("AttendeeLimit");
+        if (attendeeLimit != null) {
+            event.setAttendeeLimit(attendeeLimit.intValue());
         } else {
             event.setAttendeeLimit(null);
         }

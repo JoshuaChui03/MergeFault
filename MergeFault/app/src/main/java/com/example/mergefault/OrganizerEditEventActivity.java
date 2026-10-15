@@ -137,8 +137,9 @@ public class OrganizerEditEventActivity extends AppCompatActivity implements Tim
                 if (task.isSuccessful()) {
                     DocumentSnapshot doc = task.getResult();
                     if (doc.exists()) {
-                        if (doc.getString("AttendeeLimit") != null) {
-                            attendeeLimit = Integer.parseInt(doc.getString("AttendeeLimit"));
+                        Long attendeeLimitValue = doc.getLong("AttendeeLimit");
+                        if (attendeeLimitValue != null) {
+                            attendeeLimit = attendeeLimitValue.intValue();
                         } else {
                             attendeeLimit = null;
                         }
@@ -434,7 +435,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity implements Tim
         eventRef.update("PlaceID", event.getPlaceId());
         eventRef.update("DateTime", event.getDateTime().getTime());
         if (event.getAttendeeLimit() != null) {
-            eventRef.update("AttendeeLimit", event.getAttendeeLimit().toString());
+            eventRef.update("AttendeeLimit", event.getAttendeeLimit());
         } else {
             eventRef.update("AttendeeLimit", null);
         }

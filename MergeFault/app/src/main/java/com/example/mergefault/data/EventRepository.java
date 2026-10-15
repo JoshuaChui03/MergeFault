@@ -79,9 +79,9 @@ public class EventRepository {
         event.setLocation(document.getString("Location"));
         event.setPlaceId(document.getString("PlaceID"));
 
-        String attendeeLimit = document.getString("AttendeeLimit");
+        Long attendeeLimit = document.getLong("AttendeeLimit");
         if (attendeeLimit != null) {
-            event.setAttendeeLimit(Integer.parseInt(attendeeLimit));
+            event.setAttendeeLimit(attendeeLimit.intValue());
         } else {
             event.setAttendeeLimit(null);
         }

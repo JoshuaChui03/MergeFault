@@ -391,7 +391,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
         data.put("PlaceID", event.getPlaceId());
         data.put("DateTime", event.getDateTime().getTime());
         if (event.getAttendeeLimit() != null) {
-            data.put("AttendeeLimit", event.getAttendeeLimit().toString());
+            data.put("AttendeeLimit", event.getAttendeeLimit());
         } else {
             data.put("AttendeeLimit", null);
         }
