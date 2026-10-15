@@ -268,7 +268,13 @@ public class AdminManageImages extends AppCompatActivity{
      */
     private boolean containsImage(ArrayList<String[]> images, String[] image) {
         for (String[] existingImage : images) {
-            if (existingImage[0].equals(image[0])) {
+            if (existingImage.length >= 3
+                    && image.length >= 3
+                    && Objects.equals(
+                            existingImage[1],
+                            image[1]
+                    )
+                    && Objects.equals(existingImage[2], image[2])) {
                 return true;
             }
         }
