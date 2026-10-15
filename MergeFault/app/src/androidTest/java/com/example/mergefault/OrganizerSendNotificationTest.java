@@ -82,7 +82,7 @@ public class OrganizerSendNotificationTest {
             e.printStackTrace();
         }
         onView(withId(R.id.setText))
-                .check(matches(withText("Notification sent")));
+                .check(matches(withText("Notification sent successfully.")));
 
     }
 

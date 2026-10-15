@@ -1,122 +1,263 @@
 package com.example.mergefault;
 
-import androidx.annotation.NonNull;
+import android.widget.Adapter;
+import android.widget.AdapterView;
+
 import androidx.test.core.app.ActivityScenario;
-import androidx.test.espresso.intent.Intents;
-import androidx.test.espresso.intent.matcher.IntentMatchers;
-import androidx.test.espresso.matcher.ViewMatchers;
-import androidx.test.ext.junit.rules.ActivityScenarioRule;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.messaging.FirebaseMessaging;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
-import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
-import static androidx.test.espresso.matcher.ViewMatchers.withText;
-
-import android.util.Log;
+import static org.hamcrest.Matchers.is;
 
 @RunWith(AndroidJUnit4.class)
-public class NotificationListTest{
+public class NotificationListTest {
+
+    private static final String TEST_NOTIFICATION_1_ID =
+            "notification-list-test-1";
+
+    private static final String TEST_NOTIFICATION_2_ID =
+            "notification-list-test-2";
+
+    private static final String TEST_NOTIFICATION_1 =
+            "Notification 1: This is the first notification.";
+
+    private static final String TEST_NOTIFICATION_2 =
+            "Notification 2: This is the second notification.";
 
     private String token;
     private FirebaseFirestore db;
-    private CountDownLatch latch = new CountDownLatch(1);
-
-    @Rule
-    public ActivityScenarioRule<AttendeeNotifications> activityScenarioRule =
-            new ActivityScenarioRule<>(AttendeeNotifications.class);
+    private ActivityScenario<AttendeeNotifications> scenario;
 
     @Before
-    public void setup() {
+    public void setup() throws Exception {
         db = FirebaseFirestore.getInstance();
-        FirebaseMessaging.getInstance().getToken()
-                .addOnCompleteListener(new OnCompleteListener<String>() {
-                    @Override
-                    public void onComplete(@NonNull Task<String> task) {
-                        if (task.isSuccessful() && task.getResult() != null) {
-                            token = task.getResult();
-                            Log.d("TOKEN", token);
-                            latch.countDown(); // Signal that token is fetched
-                        } else {
-                            Log.e("TOKEN", "Error getting token", task.getException());
-                        }
-                    }
-                });
 
+        /*
+         * Get the FCM token synchronously so the Firestore location
+         * used by the activity and the test are guaranteed to match.
+         */
+        token = Tasks.await(
+                FirebaseMessaging.getInstance().getToken(),
+                10,
+                TimeUnit.SECONDS
+        );
 
-        try {
-            latch.await(5, TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            e.printStackTrace();
+        if (token == null) {
+            throw new AssertionError("FCM token was null");
         }
 
+        CollectionReference notificationsRef =
+                db.collection("notifications")
+                        .document(token)
+                        .collection("allnotifications");
 
-        if (token != null) {
-            FirebaseFirestore firestore = FirebaseFirestore.getInstance();
-            CollectionReference notificationsRef = firestore.collection("notifications").document(token).collection("allnotifications");
+        /*
+         * Clean up these specific test documents first in case a
+         * previous test run crashed before @After could execute.
+         */
+        deleteQuietly(
+                notificationsRef.document(TEST_NOTIFICATION_1_ID)
+        );
 
-            // Add fake notifications
-            Map<String, Object> notification1 = new HashMap<>();
-            notification1.put("title", "Notification 1");
-            notification1.put("message", "This is the first notification.");
-            notificationsRef.document("notification1").set(notification1);
+        deleteQuietly(
+                notificationsRef.document(TEST_NOTIFICATION_2_ID)
+        );
 
-            Map<String, Object> notification2 = new HashMap<>();
-            notification2.put("title", "Notification 2");
-            notification2.put("message", "This is the second notification.");
-            notificationsRef.document("notification2").set(notification2);
-        } else {
-            Log.e("TOKEN", "Token is null, unable to populate Firestore");
-        }
+        Map<String, Object> notification1 = new HashMap<>();
+        notification1.put("title", "Notification 1");
+        notification1.put(
+                "message",
+                "This is the first notification."
+        );
+
+        Map<String, Object> notification2 = new HashMap<>();
+        notification2.put("title", "Notification 2");
+        notification2.put(
+                "message",
+                "This is the second notification."
+        );
+
+        /*
+         * Wait until Firestore confirms the documents have been
+         * written before launching AttendeeNotifications.
+         */
+        Tasks.await(
+                notificationsRef
+                        .document(TEST_NOTIFICATION_1_ID)
+                        .set(notification1),
+                5,
+                TimeUnit.SECONDS
+        );
+
+        Tasks.await(
+                notificationsRef
+                        .document(TEST_NOTIFICATION_2_ID)
+                        .set(notification2),
+                5,
+                TimeUnit.SECONDS
+        );
+
+        /*
+         * The activity is deliberately launched AFTER the test
+         * notifications exist.
+         */
+        scenario = ActivityScenario.launch(
+                AttendeeNotifications.class
+        );
     }
 
     @After
     public void cleanup() {
-
-        if (token != null) {
-            FirebaseFirestore firestore = FirebaseFirestore.getInstance();
-            CollectionReference notificationsRef = firestore.collection("notifications").document(token).collection("allnotifications");
-            notificationsRef.get().addOnCompleteListener(task -> {
-                if (task.isSuccessful()) {
-                    for (DocumentSnapshot document : task.getResult()) {
-                        document.getReference().delete();
-                    }
-                }
-            });
+        if (scenario != null) {
+            scenario.close();
         }
+
+        if (token == null) {
+            return;
+        }
+
+        CollectionReference notificationsRef =
+                FirebaseFirestore.getInstance()
+                        .collection("notifications")
+                        .document(token)
+                        .collection("allnotifications");
+
+        /*
+         * Only delete documents created by this test.
+         */
+        deleteQuietly(
+                notificationsRef.document(TEST_NOTIFICATION_1_ID)
+        );
+
+        deleteQuietly(
+                notificationsRef.document(TEST_NOTIFICATION_2_ID)
+        );
     }
 
     @Test
     public void testNotificationsDisplayed() {
-        // Verify that notifications are displayed in the list
         onView(withId(R.id.myEventListView))
-                .check(matches(withEffectiveVisibility(ViewMatchers.Visibility.VISIBLE)));
-        try {
-            Thread.sleep(2000); // Sleep for 2 seconds
-        } catch (InterruptedException e) {
-            e.printStackTrace();
+                .check(matches(isDisplayed()));
+
+        /*
+         * AttendeeNotifications loads Firestore asynchronously.
+         * Wait for each expected String to reach the adapter.
+         */
+        waitForAdapterItem(
+                R.id.myEventListView,
+                TEST_NOTIFICATION_1
+        );
+
+        waitForAdapterItem(
+                R.id.myEventListView,
+                TEST_NOTIFICATION_2
+        );
+
+        /*
+         * The notifications live inside a ListView, so use onData()
+         * rather than onView(withText(...)).
+         */
+        onData(is(TEST_NOTIFICATION_1))
+                .inAdapterView(withId(R.id.myEventListView))
+                .check(matches(isDisplayed()));
+
+        onData(is(TEST_NOTIFICATION_2))
+                .inAdapterView(withId(R.id.myEventListView))
+                .check(matches(isDisplayed()));
+    }
+
+    private void waitForAdapterItem(
+            int adapterViewId,
+            String expectedItem
+    ) {
+        long deadline =
+                System.currentTimeMillis()
+                        + TimeUnit.SECONDS.toMillis(10);
+
+        while (System.currentTimeMillis() < deadline) {
+            final boolean[] found = {false};
+
+            onView(withId(adapterViewId)).check(
+                    (view, noViewFoundException) -> {
+                        if (noViewFoundException != null) {
+                            throw noViewFoundException;
+                        }
+
+                        Adapter adapter =
+                                ((AdapterView<?>) view).getAdapter();
+
+                        if (adapter == null) {
+                            return;
+                        }
+
+                        for (int i = 0;
+                             i < adapter.getCount();
+                             i++) {
+
+                            if (expectedItem.equals(
+                                    adapter.getItem(i)
+                            )) {
+                                found[0] = true;
+                                return;
+                            }
+                        }
+                    }
+            );
+
+            if (found[0]) {
+                return;
+            }
+
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+
+                throw new AssertionError(
+                        "Test interrupted",
+                        error
+                );
+            }
         }
-        onView(withText("Notification 1: This is the first notification.")).check(matches(withEffectiveVisibility(ViewMatchers.Visibility.VISIBLE)));
-        onView(withText("Notification 2: This is the second notification.")).check(matches(withEffectiveVisibility(ViewMatchers.Visibility.VISIBLE)));
+
+        throw new AssertionError(
+                "Timed out waiting for notification: "
+                        + expectedItem
+        );
+    }
+
+    private void deleteQuietly(
+            DocumentReference document
+    ) {
+        try {
+            Tasks.await(
+                    document.delete(),
+                    5,
+                    TimeUnit.SECONDS
+            );
+        } catch (Exception ignored) {
+            /*
+             * Cleanup should not hide the actual test result.
+             */
+        }
     }
 }

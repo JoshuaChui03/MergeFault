@@ -1,5 +1,6 @@
 package com.example.mergefault;
 
+import static androidx.test.espresso.Espresso.closeSoftKeyboard;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.typeText;
@@ -8,7 +9,6 @@ import static androidx.test.espresso.intent.Intents.intended;
 import static androidx.test.espresso.intent.Intents.intending;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
-import static androidx.test.espresso.matcher.ViewMatchers.withHint;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
@@ -79,21 +79,27 @@ public class OrganizerTest {
         intended(expectedIntent);
         Intents.release();
 
-        onView(withId(R.id.locationSetButton)).perform(click());
-        onView(withHint("Search a place")).perform(typeText("CCIS"));
-        onView(withText("CCIS")).perform(click());
-        //onView(withText("CCIS University of, Edmonton, AB, Canada")).perform(click());
+        // Google Places autocomplete is external UI. Verify that our app
+        // exposes the launcher button rather than driving Google's UI.
+        onView(withId(R.id.locationSetButton))
+                .check(matches(isDisplayed()));
 
         onView(withId(R.id.datSetButton)).perform(click());
         //onView(withClassName(Matchers.equalTo(DatePicker.class.getName()))).perform(PickerActions.setDate(2000, 6, 0));
         // onView(withId(R.id.timeSetButton)).perform(click());
         onView(withText("OK")).perform(click());
         onView(withId(R.id.attendeeLimitSetButton)).perform(click());
-        onView(withId(R.id.editNumberText)).perform(typeText("20"));
+        onView(withId(R.id.editNumberText))
+                .perform(typeText("20"));
+        closeSoftKeyboard();
         onView(withText("Add")).perform(click());
+
         onView(withId(R.id.descriptionSetButton)).perform(click());
-        onView(withId(R.id.editTextBox)).perform(typeText("This is the event description"));
+        onView(withId(R.id.editTextBox))
+                .perform(typeText("This is the event description"));
+        closeSoftKeyboard();
         onView(withText("Add")).perform(click());
+
         onView(withId(R.id.switch1)).perform(click());
         onView(withId(R.id.eventNameEditText)).perform(typeText("TestEvent"), ViewActions.closeSoftKeyboard());
     }
