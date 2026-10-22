@@ -301,11 +301,8 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                 // Callback is invoked after the user selects a media item or closes the
                 // photo picker.
                 if (uri != null) {
-                    Log.d("PhotoPicker", "Selected URI: " + uri);
                     imageUri = uri;
                     imageViewProfile.setImageURI(imageUri);
-                } else {
-                    Log.d("PhotoPicker", "No media selected");
                 }
             });
     /*
@@ -335,7 +332,6 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         phonenumber = sharedPreferences.getString("phonenumber", null);
         geoLocChecked = sharedPreferences.getBoolean("geoLocChecked", false);
         notifChecked = sharedPreferences.getBoolean("notifSwitchChecked", false);
-        Log.d("Checked", "Geo: " + geoLocChecked + " Notif: " + notifChecked);
 
         if (name != null) {
             editTextName.setText(name);

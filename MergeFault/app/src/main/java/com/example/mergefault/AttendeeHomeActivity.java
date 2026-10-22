@@ -63,14 +63,12 @@ public class AttendeeHomeActivity extends AppCompatActivity {
 
         // Clears the shared preferences if theres no profile on the firebase
         if (sharedPreferences.getString("attendeeId", null) != null) {
-            Log.d("Shared preferences", "containts id");
             attendeeRef.document(sharedPreferences.getString("attendeeId", null)).get().addOnCompleteListener(new OnCompleteListener<DocumentSnapshot>() {
                 @Override
                 public void onComplete(@NonNull Task<DocumentSnapshot> task) {
                     if (task.isSuccessful()) {
                         DocumentSnapshot doc = task.getResult();
                         if (!doc.exists()) {
-                            Log.d("clear", "cleared preferences");
                             sharedPreferences.edit().clear().apply();
                             hasProfile = false;
                         } else {
@@ -161,7 +159,6 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                                 .load(imageUrl)
                                 .into(profileImageView);
                     } else {
-                        Log.d("no imageurl", "clear");
                         sharedPreferences.edit()
                                 .putString("imageUri", null)
                                 .apply();
@@ -197,7 +194,6 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                     String eventId = data.getStringExtra("eventId");
                     Intent intent = new Intent(AttendeeHomeActivity.this, AttendeeCheckInScreenActivity.class);
                     intent.putExtra("eventId", eventId);
-                    Log.d("Scanned stuff", eventId);
                     startActivity(intent);
                     finish();
                 } else if (Objects.equals(action, "Promotion")) {
@@ -205,7 +201,6 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                     Intent intent = new Intent(AttendeeHomeActivity.this, AttendeeSignUpActivity.class);
                     intent.putExtra("eventId", eventId);
                     intent.putExtra("parentActivity", "AttendeeHome");
-                    Log.d("Scanned stuff", eventId);
                     startActivity(intent);
                     finish();
                 }

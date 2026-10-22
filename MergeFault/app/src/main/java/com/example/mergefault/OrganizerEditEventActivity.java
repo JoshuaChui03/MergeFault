@@ -319,11 +319,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity implements Tim
                     if (intent != null) {
                         Place place = Autocomplete.getPlaceFromIntent(intent);
                         addAddress(place.getName(),place.getId());
-                        Log.d("places", "Place: " + place.getName() + place.getId());
                     }
-                } else if (result.getResultCode() == Activity.RESULT_CANCELED) {
-                    // The user canceled the operation.
-                    Log.d("places", "User canceled autocomplete");
                 }
             });
 
@@ -335,11 +331,8 @@ public class OrganizerEditEventActivity extends AppCompatActivity implements Tim
                 // Callback is invoked after the user selects a media item or closes the
                 // photo picker.
                 if (uri != null) {
-                    Log.d("PhotoPicker", "Selected URI: " + uri);
                     selectedImage = uri;
                     eventPosterImageView.setImageURI(selectedImage);
-                } else {
-                    Log.d("PhotoPicker", "No media selected");
                 }
             });
     /*
@@ -429,8 +422,6 @@ public class OrganizerEditEventActivity extends AppCompatActivity implements Tim
      * This is the event given by the on click listener for the "Edit Event" button
      */
     public void editEvent(){
-        Log.d("eventPoster", "eventPoster: "+ event.getEventPoster());
-
         eventRef.update("Location", event.getLocation());
         eventRef.update("PlaceID", event.getPlaceId());
         eventRef.update("DateTime", event.getDateTime().getTime());
@@ -456,7 +447,6 @@ public class OrganizerEditEventActivity extends AppCompatActivity implements Tim
      */
     public void getDownloadUrl(){
         StorageReference eventPosterRef = storageRef.child( "eventPosters/" + event.getEventID() + ".jpg");
-        Log.d("eventPoster", "eventPoster: "+ event.getEventPoster());
         UploadTask uploadTask = eventPosterRef.putFile(event.getEventPoster());
 
         Task<Uri> urlTask = uploadTask.continueWithTask(new Continuation<UploadTask.TaskSnapshot, Task<Uri>>() {

@@ -158,7 +158,6 @@ public class AttendeeBrowsePostedEventsActivity extends AppCompatActivity {
             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
                 String selectedEventId = eventDataList.get(position).getEventID();
                 Intent intent = new Intent(AttendeeBrowsePostedEventsActivity.this, AttendeeSignUpActivity.class);
-                Log.d("eventId", "eventId: " + selectedEventId);
                 intent.putExtra("eventId", selectedEventId);
                 startActivity(intent);
                 finish();

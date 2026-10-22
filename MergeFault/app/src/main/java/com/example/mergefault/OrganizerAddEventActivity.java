@@ -284,11 +284,8 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
                 // Callback is invoked after the user selects a media item or closes the
                 // photo picker.
                 if (uri != null) {
-                    Log.d("PhotoPicker", "Selected URI: " + uri);
                     selectedImage = uri;
                     eventPosterImageView.setImageURI(selectedImage);
-                } else {
-                    Log.d("PhotoPicker", "No media selected");
                 }
             });
     /*
@@ -385,8 +382,6 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
      */
     public void addEvent(Event event) {
         HashMap<String, Object> data = new HashMap<>();
-        Log.d("eventPoster", "eventPoster: " + event.getEventPoster());
-
         data.put("Location", event.getLocation());
         data.put("PlaceID", event.getPlaceId());
         data.put("DateTime", event.getDateTime().getTime());
@@ -434,7 +429,6 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
      */
     public void getDownloadUrl(Event event, DocumentReference documentReference) {
         StorageReference eventPosterRef = storageRef.child("eventPosters/" + event.getEventID() + ".jpg");
-        Log.d("eventPoster", "eventPoster: " + event.getEventPoster());
         UploadTask uploadTask = eventPosterRef.putFile(event.getEventPoster());
 
         Task<Uri> urlTask = uploadTask.continueWithTask(new Continuation<UploadTask.TaskSnapshot, Task<Uri>>() {
@@ -455,8 +449,6 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
                     documentReference.update("EventPoster", downloadUrl).addOnSuccessListener(new OnSuccessListener<Void>() {
                         @Override
                         public void onSuccess(Void unused) {
-                            Log.d("eventIdBefore", "eventid: " + event.getEventID());
-                            Log.d("eventPoster", "eventPoster: " + event.getEventPoster());
                             switchActivities(eventId, selectedImage);
                         }
                     });
@@ -480,20 +472,17 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
     }
 
     public void SubscribeOrganizer() {
-        Log.d("OrganizerSubscribe", "Successfully subscribed to topic: ");
         String topic = eventId + "_organizer";
         FirebaseMessaging.getInstance().subscribeToTopic(topic).addOnCompleteListener(new OnCompleteListener<Void>() {
             @Override
             public void onComplete(@NonNull Task<Void> task) {
                 if (task.isSuccessful()) {
                     // Subscription successful
-                    Log.d("OrganizerSubscribe", "Successfully subscribed to topic: " + topic);
                 } else {
                     // Subscription failed
-                    Log.d("OrganizerSubscribe", "Failed to subscribe to topic: " + topic);
                     Exception e = task.getException();
                     if (e != null) {
-                        e.printStackTrace();
+                        Log.e("OrganizerSubscribe", "Failed to subscribe to topic", e);
                     }
                 }
             }

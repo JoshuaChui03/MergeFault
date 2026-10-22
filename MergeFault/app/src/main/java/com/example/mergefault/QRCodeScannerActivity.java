@@ -33,7 +33,6 @@ public class QRCodeScannerActivity extends AppCompatActivity {
 
         Intent receiverIntent = getIntent();
         callerActivity = receiverIntent.getStringExtra("parentActivity");
-        Log.d("activity", callerActivity);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
@@ -79,10 +78,8 @@ public class QRCodeScannerActivity extends AppCompatActivity {
                 finish();
             } else {
                 if (!Objects.equals(callerActivity, "Main")) {
-                    //Log.d("result", result.getContents());
                     Intent intent = new Intent();
                     String resultString = result.getContents();
-                    Log.d("result", resultString);
                     Bundle bundle = new Bundle();
                     String action = resultString.substring(0,resultString.indexOf("."));
                     String eventId = resultString.substring(resultString.indexOf(".") + 1);
@@ -93,7 +90,6 @@ public class QRCodeScannerActivity extends AppCompatActivity {
                 } else {
                     Intent intent = new Intent();
                     String resultString = result.getContents();
-                    //Log.d("result", resultString);
                     intent.putExtra("AdminKey", resultString);
                     setResult(RESULT_OK,intent);
                     finish();

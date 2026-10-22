@@ -106,14 +106,12 @@ public class PushNotificationService extends FirebaseMessagingService {
                         if (task.isSuccessful()) {
                             DocumentSnapshot document = task.getResult();
                             if (document.exists()) {
-                                Log.d("doc", "Document exists: " + document.getData());
                                 Map<String, Object> notificationData = new HashMap<>();
                                 notificationData.put("title", title);
                                 notificationData.put("message", message);
                                 notificationsRef.document(token).collection("allnotifications").add(notificationData);
 
                             } else {
-                                Log.d("doc", "Document does not exist");
                                 Map<String, Object> data = new HashMap<>();
                                 data.put("devicetoken", token);
                                 notificationsRef.add(data);
@@ -125,7 +123,7 @@ public class PushNotificationService extends FirebaseMessagingService {
                             }
                         } else {
                             // Error getting document
-                            Log.d("doc","Error getting document", task.getException());
+                            Log.e("NotificationStore", "Failed to read notification token document", task.getException());
                         }
                     }
                 });

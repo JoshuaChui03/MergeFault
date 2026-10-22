@@ -60,7 +60,6 @@ public class AttendeeNotifications extends AppCompatActivity {
                     public void onComplete(@NonNull Task<String> task) {
                         if (task.isSuccessful()) {
                             String token = task.getResult();
-                            Log.d("FCM Token", token);
                             FirebaseFirestore db = FirebaseFirestore.getInstance();
                             CollectionReference notificationsRef = db.collection("notifications").document(token).collection("allnotifications");
                             notificationsRef.get().addOnCompleteListener(new OnCompleteListener<QuerySnapshot>() {

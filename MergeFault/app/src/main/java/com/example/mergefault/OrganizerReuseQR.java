@@ -108,7 +108,6 @@ public class OrganizerReuseQR extends AppCompatActivity {
                             for (StorageReference item : listResult.getItems()) {
                                 String eventId = item.getName().substring(0,item.getName().indexOf("."));
                                 checkInQRList.add(eventId);
-                                Log.d("checkInQRList", checkInQRList.toString());
                             }
                             expiredEventIdList.clear(); // Clear the existing data
                             expiredEventIdList.addAll(checkInQRList); // Add all new data

@@ -113,7 +113,6 @@ public class OrganizerAttendeeList extends AppCompatActivity{
                                 checkInCount = doc.getLong("CheckedInCount").intValue();
                                 checkedIn = doc.getBoolean("CheckedIn");
                                 attendeeId = doc.getId();
-                                Log.d("attendeeInfo", "info: " + checkInCount + checkedIn);
                                 attendees.add(new Attendee(name, phoneNum, emailId, notificationPref, geolocationPref, profImageURL, checkInCount, checkedIn, attendeeId));
                                 attendeeArrayAdapter.notifyDataSetChanged();
 
@@ -126,7 +125,6 @@ public class OrganizerAttendeeList extends AppCompatActivity{
                         });
                         eventSignUpCount += 1;
                     }
-                    Log.d("Counts", "counts" + eventCheckInCount + eventSignUpCount);
                 }
 
             }
