@@ -79,3 +79,12 @@ dependencies {
     implementation("com.journeyapps:zxing-android-embedded:4.2.0")
 
 }
+
+tasks.withType<org.gradle.api.tasks.compile.JavaCompile>().configureEach {
+    options.compilerArgs.addAll(
+        listOf(
+            "-Xlint:deprecation",
+            "-Xlint:unchecked"
+        )
+    )
+}

@@ -87,18 +87,21 @@ public class AttendeeRepository {
                     List<Task<Void>> eventCleanupTasks = new ArrayList<>();
 
                     if (document != null && document.exists()) {
-                        List<String> signedInEvents =
-                                (List<String>) document.get("signedInEvents");
+                        Object signedInEventsValue =
+                                document.get("signedInEvents");
 
-                        if (signedInEvents != null) {
-                            for (String eventId : signedInEvents) {
-                                eventCleanupTasks.add(
-                                        db.collection("events")
-                                                .document(eventId)
-                                                .collection("attendees")
-                                                .document(attendeeId)
-                                                .delete()
-                                );
+                        if (signedInEventsValue instanceof List<?>) {
+                            for (Object eventValue : (List<?>) signedInEventsValue) {
+                                if (eventValue instanceof String) {
+                                    String eventId = (String) eventValue;
+                                    eventCleanupTasks.add(
+                                            db.collection("events")
+                                                    .document(eventId)
+                                                    .collection("attendees")
+                                                    .document(attendeeId)
+                                                    .delete()
+                                    );
+                                }
                             }
                         }
                     }

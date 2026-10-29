@@ -133,7 +133,10 @@ public class MapActivity extends AppCompatActivity implements OnMapReadyCallback
         this.googleMap = googleMap;
 
         // Define fields to fetch
-        List<Field> placeFields = Arrays.asList(Field.LAT_LNG);
+        List<Field> placeFields = Arrays.asList(
+                Field.LOCATION,
+                Field.DISPLAY_NAME
+        );
 
         // Construct a request object, passing the place ID and fields array
         FetchPlaceRequest request = FetchPlaceRequest.newInstance(placeId, placeFields);
@@ -143,7 +146,7 @@ public class MapActivity extends AppCompatActivity implements OnMapReadyCallback
             Place place = response.getPlace();
 
             // Extract latitude and longitude from the place
-            LatLng location = place.getLatLng();
+            LatLng location = place.getLocation();
             if (location != null) {
 
                 Bitmap originalBitmap = BitmapFactory.decodeResource(getResources(), R.drawable.event_location);
@@ -157,7 +160,7 @@ public class MapActivity extends AppCompatActivity implements OnMapReadyCallback
                 // Create a MarkerOptions object and set the resized bitmap as the marker icon
                 MarkerOptions markerOptions = new MarkerOptions()
                         .position(location)
-                        .title(place.getName())
+                        .title(place.getDisplayName())
                         .icon(BitmapDescriptorFactory.fromBitmap(resizedBitmap));
 
 

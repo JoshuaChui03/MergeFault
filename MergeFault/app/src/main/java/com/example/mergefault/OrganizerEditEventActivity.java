@@ -200,7 +200,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity implements Tim
             @Override
             public void onClick(View v) {
                 // Start the autocomplete activity
-                List<Place.Field> fields = Arrays.asList(Place.Field.ID, Place.Field.NAME);
+                List<Place.Field> fields = Arrays.asList(Place.Field.ID, Place.Field.DISPLAY_NAME);
                 Intent intent = new Autocomplete.IntentBuilder(AutocompleteActivityMode.OVERLAY, fields).build(OrganizerEditEventActivity.this);
                 startAutocomplete.launch(intent);
             }
@@ -318,7 +318,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity implements Tim
                     Intent intent = result.getData();
                     if (intent != null) {
                         Place place = Autocomplete.getPlaceFromIntent(intent);
-                        addAddress(place.getName(),place.getId());
+                        addAddress(place.getDisplayName(), place.getId());
                     }
                 }
             });

@@ -6,28 +6,22 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
 import android.net.Uri;
-import android.os.AsyncTask;
 import android.os.Bundle;
-import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.Task;
 import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageReference;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.util.Objects;
 
 /**
@@ -73,31 +67,12 @@ public class OrganizerShareQR extends AppCompatActivity {
         firebaseStorage = FirebaseStorage.getInstance();
         storageRef = firebaseStorage.getReference();
 
-        // Storage reference for this event's check-in qr
+        // Storage references for this event's QR codes.
         eventCheckInQRRef = storageRef.child("QRCodes").child("CheckIn/" + eventId + ".png");
-        // Download image by calling the method DownloadImageFromInternet and setting it into check-in qr image view
-        eventCheckInQRRef.getDownloadUrl().addOnCompleteListener(new OnCompleteListener<Uri>() {
-            @Override
-            public void onComplete(@NonNull Task<Uri> task) {
-                if (task.isSuccessful()) {
-                    Uri uri = task.getResult();
-                    new OrganizerShareQR.DownloadImageFromInternet((ImageView) findViewById(R.id.checkInQRImageView)).execute(uri.toString());
-                }
-            }
-        });
-
-        // Storage reference for this event's promotion qr
         eventPromoteQRRef = storageRef.child("QRCodes").child("Promotion/" + eventId + ".png");
-        // Download image by calling the method DownloadImageFromInternet and setting it into promotion qr image view
-        eventPromoteQRRef.getDownloadUrl().addOnCompleteListener(new OnCompleteListener<Uri>() {
-            @Override
-            public void onComplete(@NonNull Task<Uri> task) {
-                if (task.isSuccessful()) {
-                    Uri uri = task.getResult();
-                    new OrganizerShareQR.DownloadImageFromInternet((ImageView) findViewById(R.id.promoteQRImageView)).execute(uri.toString());
-                }
-            }
-        });
+
+        loadQrCode(eventCheckInQRRef, checkInQRImageView, true);
+        loadQrCode(eventPromoteQRRef, promoteQRImageView, false);
 
         // Set click listener for the Logo
         homeButton.setOnClickListener(new View.OnClickListener() {
@@ -255,37 +230,48 @@ public class OrganizerShareQR extends AppCompatActivity {
     }
 
     /**
-     * This is a method that downloads a image on the internet and sets the bitmap and uri of check-in and promotion qrs
+     * Downloads a QR code directly from Firebase Storage and prepares it for sharing.
      */
-    class DownloadImageFromInternet extends AsyncTask<String, Void, Bitmap> {
-        ImageView imageView;
+    private void loadQrCode(
+            StorageReference qrReference,
+            ImageView imageView,
+            boolean isCheckInQr
+    ) {
+        final long maxQrCodeSizeBytes = 5L * 1024L * 1024L;
 
-        public DownloadImageFromInternet(ImageView imageView) {
-            this.imageView = imageView;
-        }
+        qrReference.getBytes(maxQrCodeSizeBytes)
+                .addOnSuccessListener(bytes -> {
+                    Bitmap bitmap = BitmapFactory.decodeByteArray(
+                            bytes,
+                            0,
+                            bytes.length
+                    );
 
-        protected Bitmap doInBackground(String... urls) {
-            String imageURL = urls[0];
-            Bitmap bimage = null;
-            try {
-                InputStream in = new java.net.URL(imageURL).openStream();
-                bimage = BitmapFactory.decodeStream(in);
-            } catch (Exception e) {
-                Log.e("Error Message", e.getMessage());
-                e.printStackTrace();
-            }
-            return bimage;
-        }
+                    if (bitmap == null) {
+                        Toast.makeText(
+                                OrganizerShareQR.this,
+                                "Failed to load QR code image",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                        return;
+                    }
 
-        protected void onPostExecute(Bitmap result) {
-            imageView.setImageBitmap(result);
-            if(imageView.equals(checkInQRImageView)) {
-                checkInBitmap = result;
-                checkInUri = bitmapToUri(checkInBitmap);
-            } else if (imageView.equals(promoteQRImageView)) {
-                promoteBitmap = result;
-                promoteUri = bitmapToUri(promoteBitmap);
-            }
-        }
+                    imageView.setImageBitmap(bitmap);
+
+                    if (isCheckInQr) {
+                        checkInBitmap = bitmap;
+                        checkInUri = bitmapToUri(bitmap);
+                    } else {
+                        promoteBitmap = bitmap;
+                        promoteUri = bitmapToUri(bitmap);
+                    }
+                })
+                .addOnFailureListener(error ->
+                        Toast.makeText(
+                                OrganizerShareQR.this,
+                                "Failed to load QR code image",
+                                Toast.LENGTH_SHORT
+                        ).show()
+                );
     }
 }
