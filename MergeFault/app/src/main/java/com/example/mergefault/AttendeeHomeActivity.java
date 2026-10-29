@@ -9,8 +9,9 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.gms.tasks.OnCompleteListener;
@@ -38,6 +39,77 @@ public class AttendeeHomeActivity extends AppCompatActivity {
     private CollectionReference attendeeRef;
     private AttendeeRepository attendeeRepository;
     private Boolean hasProfile = false;
+
+    private final ActivityResultLauncher<Intent> editProfileLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.StartActivityForResult(),
+                    result -> {
+                        int resultCode = result.getResultCode();
+
+                        if (resultCode == RESULT_OK
+                                || resultCode == RESULT_CANCELED
+                                || resultCode == 2) {
+                            restartHome();
+                        } else {
+                            Toast.makeText(
+                                    getApplicationContext(),
+                                    "Profile update failed",
+                                    Toast.LENGTH_SHORT
+                            ).show();
+                            restartHome();
+                        }
+                    }
+            );
+
+    private final ActivityResultLauncher<Intent> qrScannerLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.StartActivityForResult(),
+                    result -> {
+                        int resultCode = result.getResultCode();
+                        Intent data = result.getData();
+
+                        if (resultCode == RESULT_OK && data != null) {
+                            String action = data.getStringExtra("action");
+                            String eventId = data.getStringExtra("eventId");
+
+                            if (Objects.equals(action, "CheckIn")) {
+                                Intent intent = new Intent(
+                                        AttendeeHomeActivity.this,
+                                        AttendeeCheckInScreenActivity.class
+                                );
+                                intent.putExtra("eventId", eventId);
+                                startActivity(intent);
+                                finish();
+                            } else if (Objects.equals(action, "Promotion")) {
+                                Intent intent = new Intent(
+                                        AttendeeHomeActivity.this,
+                                        AttendeeSignUpActivity.class
+                                );
+                                intent.putExtra("eventId", eventId);
+                                intent.putExtra(
+                                        "parentActivity",
+                                        "AttendeeHome"
+                                );
+                                startActivity(intent);
+                                finish();
+                            }
+
+                            return;
+                        }
+
+                        if (resultCode != RESULT_CANCELED
+                                && resultCode != 2) {
+                            Toast.makeText(
+                                    getApplicationContext(),
+                                    "Scan failed",
+                                    Toast.LENGTH_SHORT
+                            ).show();
+                        }
+
+                        restartHome();
+                    }
+            );
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -84,7 +156,7 @@ public class AttendeeHomeActivity extends AppCompatActivity {
             @Override
             public void onClick(View v) {
                 Intent intent = new Intent(AttendeeHomeActivity.this, AttendeeEditProfileActivity.class);
-                startActivityForResult(intent, 1);
+                editProfileLauncher.launch(intent);
             }
         });
 
@@ -133,7 +205,7 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                 if (hasProfile) {
                     Intent intent = new Intent(AttendeeHomeActivity.this, QRCodeScannerActivity.class);
                     intent.putExtra("parentActivity", "AttendeeHome");
-                    startActivityForResult(intent, 0);
+                    qrScannerLauncher.launch(intent);
                 } else {
                     Toast.makeText(getApplicationContext(),"You have no profile", Toast.LENGTH_SHORT).show();
                 }
@@ -173,55 +245,9 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                 );
     }
 
-    /**
-     * This method handles what happens after a activity result is made
-     * @param requestCode The integer request code originally supplied to
-     *                    startActivityForResult(), allowing you to identify who this
-     *                    result came from.
-     * @param resultCode The integer result code returned by the child activity
-     *                   through its setResult().
-     * @param data An Intent, which can return result data to the caller
-     *               (various data can be attached to Intent "extras").
-     *
-     */
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode == RESULT_OK) {
-            if (requestCode == 0) {
-                String action = data.getStringExtra("action");
-                if (Objects.equals(action, "CheckIn")) {
-                    String eventId = data.getStringExtra("eventId");
-                    Intent intent = new Intent(AttendeeHomeActivity.this, AttendeeCheckInScreenActivity.class);
-                    intent.putExtra("eventId", eventId);
-                    startActivity(intent);
-                    finish();
-                } else if (Objects.equals(action, "Promotion")) {
-                    String eventId = data.getStringExtra("eventId");
-                    Intent intent = new Intent(AttendeeHomeActivity.this, AttendeeSignUpActivity.class);
-                    intent.putExtra("eventId", eventId);
-                    intent.putExtra("parentActivity", "AttendeeHome");
-                    startActivity(intent);
-                    finish();
-                }
-            } else if (requestCode == 1) {
-                Intent intent = new Intent(AttendeeHomeActivity.this, AttendeeHomeActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        } else if (resultCode == RESULT_CANCELED) {
-            Intent intent = new Intent(AttendeeHomeActivity.this, AttendeeHomeActivity.class);
-            startActivity(intent);
-            finish();
-        } else if (resultCode == 2) {
-            Intent intent = new Intent(AttendeeHomeActivity.this, AttendeeHomeActivity.class);
-            startActivity(intent);
-            finish();
-        } else {
-            Toast.makeText(getApplicationContext(), "Scan failed", Toast.LENGTH_SHORT);
-            Intent intent = new Intent(AttendeeHomeActivity.this, AttendeeHomeActivity.class);
-            startActivity(intent);
-            finish();
-        }
+    private void restartHome() {
+        Intent intent = new Intent(AttendeeHomeActivity.this, AttendeeHomeActivity.class);
+        startActivity(intent);
+        finish();
     }
 }

@@ -11,6 +11,8 @@ import android.widget.ImageView;
 import android.widget.ListView;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -39,6 +41,16 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
     private ImageView homeIcon;
     private Button cancelButton;
     private ImageView notificationButton;
+
+    private final ActivityResultLauncher<Intent> editProfileLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.StartActivityForResult(),
+                    result -> {
+                        if (result.getResultCode() == RESULT_OK) {
+                            loadProfileImage();
+                        }
+                    }
+            );
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -196,7 +208,7 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
             @Override
             public void onClick(View v) {
                 Intent intent = new Intent(AttendeeSignedUpEventsActivity.this, AttendeeEditProfileActivity.class);
-                startActivityForResult(intent,0);
+                editProfileLauncher.launch(intent);
             }
         });
     }
@@ -237,23 +249,4 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
-    /**
-     * This method handles what happens after a activity result is made
-     * @param requestCode The integer request code originally supplied to
-     *                    startActivityForResult(), allowing you to identify who this
-     *                    result came from.
-     * @param resultCode The integer result code returned by the child activity
-     *                   through its setResult().
-     * @param data An Intent, which can return result data to the caller
-     *               (various data can be attached to Intent "extras").
-     *
-     */
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode == RESULT_OK) {
-            // Reload the profile image if changes were made
-            loadProfileImage();
-        }
-    }
 }
