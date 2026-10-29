@@ -3,17 +3,16 @@ package com.example.mergefault;
 import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.os.Build;
 import android.os.Bundle;
-import android.util.Log;
 import android.widget.Toast;
 
-import androidx.annotation.NonNull;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 
-import com.google.zxing.integration.android.IntentIntegrator;
-import com.google.zxing.integration.android.IntentResult;
+import com.journeyapps.barcodescanner.ScanContract;
+import com.journeyapps.barcodescanner.ScanOptions;
 
 import java.util.Objects;
 
@@ -22,10 +21,79 @@ import java.util.Objects;
  */
 public class QRCodeScannerActivity extends AppCompatActivity {
 
-    private static final int PERMISSION_REQUEST_CAMERA = 1;
-
     private String callerActivity;
 
+    private final ActivityResultLauncher<ScanOptions> barcodeLauncher =
+            registerForActivityResult(
+                    new ScanContract(),
+                    result -> {
+                        String contents = result.getContents();
+
+                        if (contents == null) {
+                            Toast.makeText(
+                                    this,
+                                    "Scan cancelled",
+                                    Toast.LENGTH_LONG
+                            ).show();
+
+                            setResult(RESULT_CANCELED);
+                            finish();
+                            return;
+                        }
+
+                        Intent resultIntent = new Intent();
+
+                        if (Objects.equals(callerActivity, "Main")) {
+                            resultIntent.putExtra("AdminKey", contents);
+                        } else {
+                            int separatorIndex = contents.indexOf(".");
+
+                            if (separatorIndex <= 0
+                                    || separatorIndex == contents.length() - 1) {
+                                Toast.makeText(
+                                        this,
+                                        "Invalid QR code",
+                                        Toast.LENGTH_LONG
+                                ).show();
+
+                                setResult(RESULT_CANCELED);
+                                finish();
+                                return;
+                            }
+
+                            String action =
+                                    contents.substring(0, separatorIndex);
+
+                            String eventId =
+                                    contents.substring(separatorIndex + 1);
+
+                            resultIntent.putExtra("action", action);
+                            resultIntent.putExtra("eventId", eventId);
+                        }
+
+                        setResult(RESULT_OK, resultIntent);
+                        finish();
+                    }
+            );
+
+    private final ActivityResultLauncher<String> cameraPermissionLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.RequestPermission(),
+                    isGranted -> {
+                        if (isGranted) {
+                            initQRCodeScanner();
+                        } else {
+                            Toast.makeText(
+                                    this,
+                                    "Camera permission is required",
+                                    Toast.LENGTH_LONG
+                            ).show();
+
+                            setResult(RESULT_CANCELED);
+                            finish();
+                        }
+                    }
+            );
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -34,69 +102,25 @@ public class QRCodeScannerActivity extends AppCompatActivity {
         Intent receiverIntent = getIntent();
         callerActivity = receiverIntent.getStringExtra("parentActivity");
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.CAMERA}, PERMISSION_REQUEST_CAMERA);
-            } else {
-                initQRCodeScanner();
-            }
-        } else {
+        if (ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED) {
             initQRCodeScanner();
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
         }
     }
 
     /**
-     * Initializes the QR code scanner using IntentIntegrator.
+     * Initializes the QR code scanner.
      */
     private void initQRCodeScanner() {
-        IntentIntegrator integrator = new IntentIntegrator(this);
-        integrator.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE);
-        integrator.setPrompt("Scan a QR code");
-        integrator.initiateScan();
-    }
+        ScanOptions options = new ScanOptions();
 
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == PERMISSION_REQUEST_CAMERA) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                initQRCodeScanner();
-            } else {
-                Toast.makeText(this, "Camera permission is required", Toast.LENGTH_LONG).show();
-                setResult(RESULT_CANCELED);
-                finish();
-            }
-        }
-    }
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        IntentResult result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
-        if (result != null) {
-            if (result.getContents() == null) {
-                Toast.makeText(this, "Scan cancelled", Toast.LENGTH_LONG).show();
-                setResult(RESULT_CANCELED);
-                finish();
-            } else {
-                if (!Objects.equals(callerActivity, "Main")) {
-                    Intent intent = new Intent();
-                    String resultString = result.getContents();
-                    Bundle bundle = new Bundle();
-                    String action = resultString.substring(0,resultString.indexOf("."));
-                    String eventId = resultString.substring(resultString.indexOf(".") + 1);
-                    intent.putExtra("action", action);
-                    intent.putExtra("eventId", eventId);
-                    setResult(RESULT_OK,intent);
-                    finish();
-                } else {
-                    Intent intent = new Intent();
-                    String resultString = result.getContents();
-                    intent.putExtra("AdminKey", resultString);
-                    setResult(RESULT_OK,intent);
-                    finish();
-                }
-            }
-        } else {
-            super.onActivityResult(requestCode, resultCode, data);
-        }
+        options.setDesiredBarcodeFormats(ScanOptions.QR_CODE);
+        options.setPrompt("Scan a QR code");
+
+        barcodeLauncher.launch(options);
     }
 }

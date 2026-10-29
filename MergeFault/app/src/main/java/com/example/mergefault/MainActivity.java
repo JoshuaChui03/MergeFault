@@ -1,16 +1,12 @@
 package com.example.mergefault;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
-import android.widget.Toast;
-import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.libraries.places.api.Places;
-import java.util.Objects;
 
 /**
  * Start of the flow of the app
@@ -20,14 +16,11 @@ public class MainActivity extends AppCompatActivity {
     private Button attendeeButton;
     private Button organizerButton;
     private Button adminButton;
-    private SharedPreferences sharedPreferences;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-
-        sharedPreferences = getSharedPreferences("MyPrefs", MODE_PRIVATE);
 
         // Initialize buttons
         attendeeButton = findViewById(R.id.attendeeButton);
@@ -77,29 +70,5 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(intent);
             }
         });
-    }
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode == RESULT_OK) {
-            String adminKey = data.getStringExtra("AdminKey");
-            //key right now is "Admin"
-            if (Objects.equals(adminKey, "Admin")) {
-                Toast.makeText(getApplicationContext(), "Key accepted", Toast.LENGTH_SHORT);
-                Intent intent = new Intent(MainActivity.this, AdminHomeActivity.class);
-                startActivity(intent);
-                finish();
-            } else {
-                Toast.makeText(getApplicationContext(), "Key not accepted", Toast.LENGTH_SHORT);
-                Intent intent = new Intent(MainActivity.this, MainActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        } else {
-            Toast.makeText(getApplicationContext(),"Scan failed", Toast.LENGTH_SHORT);
-            Intent intent = new Intent(MainActivity.this, MainActivity.class);
-            startActivity(intent);
-            finish();
-        }
     }
 }
