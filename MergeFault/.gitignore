@@ -20,3 +20,6 @@ local.properties
 
 # Local API keys
 secrets.properties
+
+firebase-debug.log
+firestore-debug.log

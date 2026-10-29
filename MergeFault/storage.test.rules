@@ -1,0 +1,12 @@
+rules_version = '2';
+
+// TEST ONLY.
+// Loaded by firebase.test.json for local instrumentation tests.
+// Do not deploy these rules to production.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if true;
+    }
+  }
+}

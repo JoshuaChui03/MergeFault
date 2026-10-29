@@ -19,6 +19,8 @@ import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.storage.FirebaseStorage;
+import com.google.firebase.storage.StorageReference;
 
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
@@ -41,7 +43,17 @@ public class AdminTest {
     private static final String TEST_EVENT_ID = "admin-test-event";
     private static final String TEST_ATTENDEE_ID = "admin-test-attendee";
 
+    private static final String TEST_PROFILE_IMAGE_PATH =
+            "attendeeProfileImages/" + TEST_ATTENDEE_ID + ".jpg";
+    private static final String TEST_EVENT_POSTER_PATH =
+            "eventPosters/" + TEST_EVENT_ID + ".jpg";
+    private static final String TEST_CHECK_IN_QR_PATH =
+            "QRCodes/CheckIn/" + TEST_EVENT_ID + ".png";
+    private static final String TEST_PROMOTION_QR_PATH =
+            "QRCodes/Promotion/" + TEST_EVENT_ID + ".png";
+
     private FirebaseFirestore db;
+    private FirebaseStorage storage;
 
     @Rule
     public ActivityScenarioRule<AdminHomeActivity> activityScenarioRule =
@@ -50,6 +62,7 @@ public class AdminTest {
     @Before
     public void setUp() throws Exception {
         db = FirebaseFirestore.getInstance();
+        storage = FirebaseStorage.getInstance();
         clearTestData();
     }
 
@@ -84,6 +97,10 @@ public class AdminTest {
                 TimeUnit.SECONDS
         );
 
+        createStorageFixture(TEST_EVENT_POSTER_PATH);
+        createStorageFixture(TEST_CHECK_IN_QR_PATH);
+        createStorageFixture(TEST_PROMOTION_QR_PATH);
+
         onView(withId(R.id.manageEventsButton)).perform(click());
 
         onData(eventWithId(TEST_EVENT_ID))
@@ -111,6 +128,8 @@ public class AdminTest {
                 TimeUnit.SECONDS
         );
 
+        createStorageFixture(TEST_PROFILE_IMAGE_PATH);
+
         onView(withId(R.id.manageProfilesButton)).perform(click());
 
         onData(attendeeWithId(TEST_ATTENDEE_ID))
@@ -137,6 +156,8 @@ public class AdminTest {
                 5,
                 TimeUnit.SECONDS
         );
+
+        createStorageFixture(TEST_PROFILE_IMAGE_PATH);
 
         onView(withId(R.id.manageImages)).perform(click());
 
@@ -173,6 +194,34 @@ public class AdminTest {
         return user;
     }
 
+    private void createStorageFixture(String path) throws Exception {
+        StorageReference reference =
+                storage.getReference().child(path);
+
+        Tasks.await(
+                reference.putBytes(new byte[]{1, 2, 3, 4}),
+                5,
+                TimeUnit.SECONDS
+        );
+    }
+
+    private void deleteStorageFixtureQuietly(String path) {
+        try {
+            Tasks.await(
+                    storage.getReference()
+                            .child(path)
+                            .delete(),
+                    5,
+                    TimeUnit.SECONDS
+            );
+        } catch (Exception ignored) {
+            /*
+             * The application may already have deleted the object.
+             * Test cleanup should not fail because of that.
+             */
+        }
+    }
+
     private void clearTestData() throws Exception {
         Tasks.await(
                 db.collection("events")
@@ -189,6 +238,11 @@ public class AdminTest {
                 5,
                 TimeUnit.SECONDS
         );
+
+        deleteStorageFixtureQuietly(TEST_PROFILE_IMAGE_PATH);
+        deleteStorageFixtureQuietly(TEST_EVENT_POSTER_PATH);
+        deleteStorageFixtureQuietly(TEST_CHECK_IN_QR_PATH);
+        deleteStorageFixtureQuietly(TEST_PROMOTION_QR_PATH);
     }
 
     private DocumentSnapshot waitForDocumentDeletion(
