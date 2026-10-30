@@ -1,18 +1,14 @@
 package com.example.mergefault;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
-import android.util.Log;
-
-import androidx.annotation.NonNull;
-
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.messaging.FirebaseMessaging;
+import com.google.firebase.firestore.QuerySnapshot;
 
 import org.junit.After;
 import org.junit.Before;
@@ -20,86 +16,118 @@ import org.junit.Test;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 public class PushNotificationServiceTest {
+
+    private static final String EXISTING_TOKEN = "testTokenExisting";
+    private static final String NEW_TOKEN = "testTokenNew";
+    private static final long TIMEOUT_SECONDS = 5;
+
     private PushNotificationService pushNotificationService;
+    private CollectionReference notificationsRef;
 
     @Before
-    public void setup() {
+    public void setup() throws Exception {
         FirebaseFirestore firestore = FirebaseFirestore.getInstance();
-        CollectionReference notificationsRef = firestore.collection("notifications");
+        notificationsRef = firestore.collection("notifications");
         pushNotificationService = new PushNotificationService();
+
+        clearTokenData(EXISTING_TOKEN);
+        clearTokenData(NEW_TOKEN);
     }
 
     @Test
-    public void testAddNotificationUpdate_documentExists() {
-        // Arrange
-        String token = "testToken";
+    public void testAddNotificationUpdate_documentExists() throws Exception {
         String title = "Test Title";
         String message = "Test Message";
+        DocumentReference tokenRef = notificationsRef.document(EXISTING_TOKEN);
 
-        // Add a document to simulate existing data
         Map<String, Object> existingData = new HashMap<>();
         existingData.put("title", "Existing Title");
         existingData.put("message", "Existing Message");
-        FirebaseFirestore firestore = FirebaseFirestore.getInstance();
-        CollectionReference notificationsRef = firestore.collection("notifications");
-        notificationsRef.document(token).set(existingData);
+        Tasks.await(tokenRef.set(existingData), TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
-        pushNotificationService.addNotificationUpdate(token, title, message);
+        DocumentReference notificationRef = Tasks.await(
+                pushNotificationService.addNotificationUpdate(
+                        EXISTING_TOKEN,
+                        title,
+                        message
+                ),
+                TIMEOUT_SECONDS,
+                TimeUnit.SECONDS
+        );
 
-        // Assert
-        notificationsRef.document(token).collection("allnotifications").document().get()
-                .addOnCompleteListener(task -> {
-                    if (task.isSuccessful()) {
-                        DocumentSnapshot document = task.getResult();
-                        assertEquals(title, document.get("title"));
-                        assertEquals(message, document.get("message"));
-                    }
-                });
+        DocumentSnapshot tokenDocument = Tasks.await(
+                tokenRef.get(),
+                TIMEOUT_SECONDS,
+                TimeUnit.SECONDS
+        );
+        DocumentSnapshot notificationDocument = Tasks.await(
+                notificationRef.get(),
+                TIMEOUT_SECONDS,
+                TimeUnit.SECONDS
+        );
+
+        assertTrue(tokenDocument.exists());
+        assertEquals(EXISTING_TOKEN, tokenDocument.getString("devicetoken"));
+        assertEquals("Existing Title", tokenDocument.getString("title"));
+        assertEquals("Existing Message", tokenDocument.getString("message"));
+        assertEquals(title, notificationDocument.getString("title"));
+        assertEquals(message, notificationDocument.getString("message"));
     }
 
     @Test
-    public void testAddNotificationUpdate_documentNotExists() {
-        // Arrange
-        String token = "testToken";
+    public void testAddNotificationUpdate_documentNotExists() throws Exception {
         String title = "Test Title";
         String message = "Test Message";
+        DocumentReference tokenRef = notificationsRef.document(NEW_TOKEN);
 
-        FirebaseFirestore firestore = FirebaseFirestore.getInstance();
-        CollectionReference notificationsRef = firestore.collection("notifications");
+        DocumentReference notificationRef = Tasks.await(
+                pushNotificationService.addNotificationUpdate(NEW_TOKEN, title, message),
+                TIMEOUT_SECONDS,
+                TimeUnit.SECONDS
+        );
 
-        pushNotificationService.addNotificationUpdate(token, title, message);
+        DocumentSnapshot tokenDocument = Tasks.await(
+                tokenRef.get(),
+                TIMEOUT_SECONDS,
+                TimeUnit.SECONDS
+        );
+        DocumentSnapshot notificationDocument = Tasks.await(
+                notificationRef.get(),
+                TIMEOUT_SECONDS,
+                TimeUnit.SECONDS
+        );
 
-        // Assert
-        notificationsRef.document(token).get()
-                .addOnCompleteListener(task -> {
-                    if (task.isSuccessful()) {
-                        DocumentSnapshot document = task.getResult();
-                        assertEquals(title, document.get("title"));
-                        assertEquals(message, document.get("message"));
-                    }
-                });
+        assertTrue(tokenDocument.exists());
+        assertEquals(NEW_TOKEN, tokenDocument.getString("devicetoken"));
+        assertEquals(title, notificationDocument.getString("title"));
+        assertEquals(message, notificationDocument.getString("message"));
     }
 
     @After
-    public void cleanup() {
-        // Clean up any resources or data created during the tests
-        FirebaseFirestore firestore = FirebaseFirestore.getInstance();
-        CollectionReference notificationsRef = firestore.collection("notifications");
-
-        // Delete the document created during the test
-        String token = "testToken";
-        notificationsRef.document(token).delete()
-                .addOnSuccessListener(aVoid -> System.out.println("DocumentSnapshot successfully deleted!"))
-                .addOnFailureListener(e -> System.out.println("Error deleting document"));
+    public void cleanup() throws Exception {
+        clearTokenData(EXISTING_TOKEN);
+        clearTokenData(NEW_TOKEN);
     }
 
+    private void clearTokenData(String token) throws Exception {
+        DocumentReference tokenRef = notificationsRef.document(token);
+        QuerySnapshot notificationDocuments = Tasks.await(
+                tokenRef.collection("allnotifications").get(),
+                TIMEOUT_SECONDS,
+                TimeUnit.SECONDS
+        );
 
+        for (DocumentSnapshot document : notificationDocuments.getDocuments()) {
+            Tasks.await(
+                    document.getReference().delete(),
+                    TIMEOUT_SECONDS,
+                    TimeUnit.SECONDS
+            );
+        }
 
-
-
-
+        Tasks.await(tokenRef.delete(), TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    }
 }

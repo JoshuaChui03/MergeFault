@@ -13,9 +13,10 @@ import androidx.core.app.NotificationManagerCompat;
 
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.Task;
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.SetOptions;
+import com.google.firebase.firestore.WriteBatch;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
@@ -92,44 +93,34 @@ public class PushNotificationService extends FirebaseMessagingService {
      * @param title  The title of the notification.
      * @param message The body text of the notification.
      */
-    public void addNotificationUpdate(String token, String title, String message) {
-        FirebaseFirestore db;
-        CollectionReference notificationsRef;
-        db = FirebaseFirestore.getInstance();
-        notificationsRef = db.collection("notifications");
+    public Task<DocumentReference> addNotificationUpdate(String token, String title, String message) {
+        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        DocumentReference tokenRef = db.collection("notifications").document(token);
+        DocumentReference notificationRef =
+                tokenRef.collection("allnotifications").document();
 
+        Map<String, Object> deviceData = new HashMap<>();
+        deviceData.put("devicetoken", token);
 
-        notificationsRef.document(token).get()
-                .addOnCompleteListener(new OnCompleteListener<DocumentSnapshot>() {
-                    @Override
-                    public void onComplete(@NonNull Task<DocumentSnapshot> task) {
-                        if (task.isSuccessful()) {
-                            DocumentSnapshot document = task.getResult();
-                            if (document.exists()) {
-                                Map<String, Object> notificationData = new HashMap<>();
-                                notificationData.put("title", title);
-                                notificationData.put("message", message);
-                                notificationsRef.document(token).collection("allnotifications").add(notificationData);
+        Map<String, Object> notificationData = new HashMap<>();
+        notificationData.put("title", title);
+        notificationData.put("message", message);
 
-                            } else {
-                                Map<String, Object> data = new HashMap<>();
-                                data.put("devicetoken", token);
-                                notificationsRef.add(data);
-                                Map<String, Object> notificationData = new HashMap<>();
-                                notificationData.put("title", title);
-                                notificationData.put("message", message);
-                                notificationsRef.document(token).collection("allnotifications").add(notificationData);
+        WriteBatch batch = db.batch();
+        batch.set(tokenRef, deviceData, SetOptions.merge());
+        batch.set(notificationRef, notificationData);
 
-                            }
-                        } else {
-                            // Error getting document
-                            Log.e("NotificationStore", "Failed to read notification token document", task.getException());
-                        }
-                    }
-                });
-
+        return batch.commit().continueWith(task -> {
+            if (!task.isSuccessful()) {
+                Exception exception = task.getException();
+                if (exception != null) {
+                    throw exception;
+                }
+                throw new IllegalStateException("Failed to store notification");
+            }
+            return notificationRef;
+        });
     }
-
 
 
 
