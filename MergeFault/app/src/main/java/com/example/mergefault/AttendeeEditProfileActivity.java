@@ -27,15 +27,9 @@ import androidx.appcompat.widget.SwitchCompat;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.SetOptions;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageException;
-import com.google.firebase.storage.StorageReference;
+import com.example.mergefault.data.AttendeeRepository;
 import com.squareup.picasso.Picasso;
 
-import java.util.HashMap;
 
 /**
  * This activity allows attendees to edit their profile information.
@@ -54,8 +48,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
     private SwitchCompat notifSwitch;
     private SharedPreferences sharedPreferences;
     private Uri imageUri;
-    private FirebaseFirestore db;
-    private CollectionReference attendeesRef;
+    private AttendeeRepository attendeeRepository;
     private String name;
     private String phonenumber;
     private String email;
@@ -89,9 +82,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         // Get shared preferences from device
         sharedPreferences = getSharedPreferences("UserProfile", MODE_PRIVATE);
 
-        // Get instance and reference to the firebase firestore
-        db = FirebaseFirestore.getInstance();
-        attendeesRef = db.collection("attendees");
+        attendeeRepository = new AttendeeRepository();
 
         // Loads profile image
         loadProfileData();
@@ -194,22 +185,10 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
             return;
         }
 
-        StorageReference profileImageRef = FirebaseStorage
-                .getInstance()
-                .getReference()
-                .child("attendeeProfileImages/" + attendeeId + ".jpg");
-
-        profileImageRef
-                .delete()
+        attendeeRepository
+                .deleteProfileImage(attendeeId)
                 .addOnSuccessListener(unused -> resetProfilePicture())
                 .addOnFailureListener(error -> {
-                    if (error instanceof StorageException
-                            && ((StorageException) error).getErrorCode()
-                            == StorageException.ERROR_OBJECT_NOT_FOUND) {
-                        resetProfilePicture();
-                        return;
-                    }
-
                     Log.e(
                             "ProfileImage",
                             "Failed to delete profile image",
@@ -367,7 +346,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         notifChecked = notifSwitch.isChecked();
 
         if (attendeeId == null) {
-            attendeeId = attendeesRef.document().getId();
+            attendeeId = attendeeRepository.createAttendeeId();
         }
 
         if (imageUri == null) {
@@ -384,29 +363,9 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
             return;
         }
 
-        StorageReference profileImageRef = FirebaseStorage
-                .getInstance()
-                .getReference()
-                .child("attendeeProfileImages/" + attendeeId + ".jpg");
-
-        profileImageRef
-                .putFile(imageUri)
-                .continueWithTask(task -> {
-                    if (!task.isSuccessful()) {
-                        Exception error = task.getException();
-                        if (error != null) {
-                            throw error;
-                        }
-                        throw new IllegalStateException(
-                                "Failed to upload attendee profile image"
-                        );
-                    }
-
-                    return profileImageRef.getDownloadUrl();
-                })
-                .addOnSuccessListener(downloadUri ->
-                        saveProfileWithImageUrl(downloadUri.toString())
-                )
+        attendeeRepository
+                .uploadProfileImage(attendeeId, imageUri)
+                .addOnSuccessListener(this::saveProfileWithImageUrl)
                 .addOnFailureListener(error -> {
                     Log.e("ProfileImage", "Failed to upload profile image", error);
                     Toast.makeText(
@@ -425,17 +384,16 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
     private void saveProfileWithImageUrl(String profileImageUrl) {
         imageUri = Uri.parse(profileImageUrl);
 
-        HashMap<String, Object> data = new HashMap<>();
-        data.put("AttendeeProfile", profileImageUrl);
-        data.put("AttendeeName", name);
-        data.put("AttendeePhoneNumber", phonenumber);
-        data.put("AttendeeEmail", email);
-        data.put("geoLocChecked", geoLocChecked);
-        data.put("notifChecked", notifChecked);
-
-        attendeesRef
-                .document(attendeeId)
-                .set(data, SetOptions.merge())
+        attendeeRepository
+                .saveProfile(
+                        attendeeId,
+                        name,
+                        phonenumber,
+                        email,
+                        geoLocChecked,
+                        notifChecked,
+                        profileImageUrl
+                )
                 .addOnSuccessListener(unused ->
                         saveProfileData(
                                 getApplicationContext(),

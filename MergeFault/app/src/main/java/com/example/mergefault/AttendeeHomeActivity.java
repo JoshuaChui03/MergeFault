@@ -11,14 +11,8 @@ import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.Task;
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FirebaseFirestore;
 import com.example.mergefault.data.AttendeeRepository;
 import com.squareup.picasso.Picasso;
 
@@ -35,8 +29,6 @@ public class AttendeeHomeActivity extends AppCompatActivity {
     private Button browseAllEvents;
     private Button openCamera;
     private SharedPreferences sharedPreferences;
-    private FirebaseFirestore db;
-    private CollectionReference attendeeRef;
     private AttendeeRepository attendeeRepository;
     private Boolean hasProfile = false;
 
@@ -125,30 +117,29 @@ public class AttendeeHomeActivity extends AppCompatActivity {
         // Get shared preferences from device
         sharedPreferences = getSharedPreferences("UserProfile", MODE_PRIVATE);
 
-        // Get instance and reference to the firebase firestore
-        db = FirebaseFirestore.getInstance();
-        attendeeRef = db.collection("attendees");
         attendeeRepository = new AttendeeRepository();
 
         // Loads profile image
         loadProfileImage();
 
-        // Clears the shared preferences if theres no profile on the firebase
-        if (sharedPreferences.getString("attendeeId", null) != null) {
-            attendeeRef.document(sharedPreferences.getString("attendeeId", null)).get().addOnCompleteListener(new OnCompleteListener<DocumentSnapshot>() {
-                @Override
-                public void onComplete(@NonNull Task<DocumentSnapshot> task) {
-                    if (task.isSuccessful()) {
-                        DocumentSnapshot doc = task.getResult();
-                        if (!doc.exists()) {
+        // Clears the local profile if its attendee document no longer exists.
+        String attendeeId = sharedPreferences.getString("attendeeId", null);
+        if (attendeeId != null) {
+            attendeeRepository
+                    .attendeeExists(attendeeId)
+                    .addOnSuccessListener(exists -> {
+                        if (!exists) {
                             sharedPreferences.edit().clear().apply();
-                            hasProfile = false;
-                        } else {
-                            hasProfile = true;
                         }
-                    }
-                }
-            });
+                        hasProfile = exists;
+                    })
+                    .addOnFailureListener(error ->
+                            Log.e(
+                                    "Firestore",
+                                    "Failed to check attendee profile",
+                                    error
+                            )
+                    );
         }
 
         // Set click listener for the profile icon

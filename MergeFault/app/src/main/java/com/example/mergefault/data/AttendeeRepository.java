@@ -1,15 +1,19 @@
 package com.example.mergefault.data;
 
+import android.net.Uri;
+
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.SetOptions;
 import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageException;
 import com.google.firebase.storage.StorageReference;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 
 /**
@@ -25,6 +29,128 @@ public class AttendeeRepository {
         db = FirebaseFirestore.getInstance();
         attendeesRef = db.collection("attendees");
         storage = FirebaseStorage.getInstance();
+    }
+
+
+    /**
+     * Creates a Firestore document ID for a new attendee profile.
+     *
+     * @return a unique attendee document ID
+     */
+    public String createAttendeeId() {
+        return attendeesRef.document().getId();
+    }
+
+    /**
+     * Checks whether an attendee profile currently exists.
+     *
+     * @param attendeeId Firestore document ID of the attendee
+     * @return a Task containing true when the attendee document exists
+     */
+    public Task<Boolean> attendeeExists(String attendeeId) {
+        return attendeesRef
+                .document(attendeeId)
+                .get()
+                .continueWith(task -> {
+                    if (!task.isSuccessful()) {
+                        Exception error = task.getException();
+
+                        if (error != null) {
+                            throw error;
+                        }
+
+                        throw new IllegalStateException(
+                                "Failed to check attendee profile"
+                        );
+                    }
+
+                    DocumentSnapshot document = task.getResult();
+                    return document != null && document.exists();
+                });
+    }
+
+    /**
+     * Uploads a locally selected attendee profile image and returns its download URL.
+     *
+     * @param attendeeId Firestore document ID of the attendee
+     * @param imageUri local content/file URI selected by the user
+     * @return a Task containing the uploaded image download URL
+     */
+    public Task<String> uploadProfileImage(String attendeeId, Uri imageUri) {
+        StorageReference profileImageRef = storage
+                .getReference()
+                .child("attendeeProfileImages/" + attendeeId + ".jpg");
+
+        return profileImageRef
+                .putFile(imageUri)
+                .continueWithTask(task -> {
+                    if (!task.isSuccessful()) {
+                        Exception error = task.getException();
+
+                        if (error != null) {
+                            throw error;
+                        }
+
+                        throw new IllegalStateException(
+                                "Failed to upload attendee profile image"
+                        );
+                    }
+
+                    return profileImageRef.getDownloadUrl();
+                })
+                .continueWith(task -> {
+                    if (!task.isSuccessful()) {
+                        Exception error = task.getException();
+
+                        if (error != null) {
+                            throw error;
+                        }
+
+                        throw new IllegalStateException(
+                                "Failed to get attendee profile image URL"
+                        );
+                    }
+
+                    Uri downloadUri = task.getResult();
+                    return downloadUri != null ? downloadUri.toString() : null;
+                });
+    }
+
+    /**
+     * Saves attendee profile fields without exposing Firestore references to the UI layer.
+     */
+    public Task<Void> saveProfile(
+            String attendeeId,
+            String name,
+            String phoneNumber,
+            String email,
+            boolean geoLocChecked,
+            boolean notifChecked,
+            String profileImageUrl
+    ) {
+        HashMap<String, Object> data = new HashMap<>();
+        data.put("AttendeeProfile", profileImageUrl);
+        data.put("AttendeeName", name);
+        data.put("AttendeePhoneNumber", phoneNumber);
+        data.put("AttendeeEmail", email);
+        data.put("geoLocChecked", geoLocChecked);
+        data.put("notifChecked", notifChecked);
+
+        return attendeesRef
+                .document(attendeeId)
+                .set(data, SetOptions.merge());
+    }
+
+    /**
+     * Deletes the attendee's uploaded profile image when one exists.
+     * Missing files are treated as an already-completed deletion.
+     */
+    public Task<Void> deleteProfileImage(String attendeeId) {
+        StorageReference profileImageRef = storage
+                .getReference()
+                .child("attendeeProfileImages/" + attendeeId + ".jpg");
+
+        return ignoreMissingStorageObject(profileImageRef);
     }
 
     /**
@@ -144,7 +270,11 @@ public class AttendeeRepository {
                     .child("attendeeProfileImages/" + attendeeId + ".jpg");
         }
 
-        return profileImageRef
+        return ignoreMissingStorageObject(profileImageRef);
+    }
+
+    private Task<Void> ignoreMissingStorageObject(StorageReference reference) {
+        return reference
                 .delete()
                 .continueWithTask(task -> {
                     if (task.isSuccessful()) {
