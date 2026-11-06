@@ -18,13 +18,13 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.Task;
-import com.google.firebase.firestore.*;
 import com.google.firebase.messaging.FirebaseMessaging;
 import com.example.mergefault.data.AttendeeRepository;
 import com.example.mergefault.data.EventRepository;
 import com.squareup.picasso.Picasso;
 
-import java.util.*;
+import java.util.Date;
+import java.util.Objects;
 
 
 /**
@@ -33,11 +33,8 @@ import java.util.*;
 public class AttendeeSignUpActivity extends AppCompatActivity {
     private String eventId;
     private String parentActivity;
-    private FirebaseFirestore db;
     private AttendeeRepository attendeeRepository;
     private EventRepository eventRepository;
-    private CollectionReference eventAttendeeRef;
-    private CollectionReference attendeeRef;
     private TextView location;
     private TextView description;
     private TextView time;
@@ -48,8 +45,6 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
     private ImageView eventPoster;
     private SharedPreferences sharedPreferences;
     private ImageView notificationButton;
-    private String eventName;
-    private Integer limit;
     /**
      * @see AttendeeBrowsePostedEventsActivity
      * this Activity displays event details and a button that signs up attendees to the event
@@ -78,12 +73,6 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
         // Get shared preferences from device
         sharedPreferences = getSharedPreferences("UserProfile", Context.MODE_PRIVATE);
 
-        // Get instance and reference to the firebase firestore
-        db = FirebaseFirestore.getInstance();
-        attendeeRef = db.collection("attendees");
-        eventAttendeeRef = db.collection("events")
-                .document(eventId)
-                .collection("attendees");
         attendeeRepository = new AttendeeRepository();
         eventRepository = new EventRepository();
 
@@ -120,10 +109,8 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
                     Date currentTime = new Date();
 
                     if (currentTime.before(event.getDateTime().getTime())) {
-                        eventName = event.getEventName();
                         location.setText(event.getLocation());
                         description.setText(event.getDescription());
-                        limit = event.getAttendeeLimit();
                         time.setText(event.getDateTime().getTime().toString());
 
                         if (event.getEventPoster() != null) {
@@ -203,12 +190,7 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
         signUpButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                SubscribeAttendee();
                 AddAttendee();
-                SendNotificationToOrganizer();
-
-
-
             }
         });
 
@@ -236,31 +218,59 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
      * Adds attendee and their information to the event upon signup button click with a unique ID
      */
     public void AddAttendee() {
-        eventAttendeeRef.document(sharedPreferences.getString("attendeeId", null)).get().addOnCompleteListener(new OnCompleteListener<DocumentSnapshot>() {
-            @Override
-            public void onComplete(@NonNull Task<DocumentSnapshot> task) {
-                if (task.isSuccessful()) {
-                    DocumentSnapshot doc = task.getResult();
-                    db.runTransaction(new Transaction.Function<Void>() {
-                        @Override
-                        public Void apply(@NonNull Transaction transaction) throws FirebaseFirestoreException {
-                            if (!doc.exists()) {
-                                HashMap<String, Object> data = new HashMap<>();
-                                data.put("CheckedIn", false);
-                                data.put("CheckedInCount", 0);
-                                attendeeRef.document(sharedPreferences.getString("attendeeId", null)).update("signedInEvents", FieldValue.arrayUnion(eventId));
-                                eventAttendeeRef.document(sharedPreferences.getString("attendeeId", null)).set(data);
-                                Toast.makeText(getApplicationContext(), "Signed up successfully!", Toast.LENGTH_SHORT).show();
-                            } else {
-                                Toast.makeText(getApplicationContext(), "Already signed up.", Toast.LENGTH_SHORT).show();
-                            }
-                            return null;
-                        }
-                    });
+        String attendeeId =
+                sharedPreferences.getString("attendeeId", null);
+
+        if (attendeeId == null) {
+            Toast.makeText(
+                    getApplicationContext(),
+                    "You have no profile",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return;
+        }
+
+        signUpButton.setEnabled(false);
+
+        eventRepository
+                .signUpAttendee(eventId, attendeeId)
+                .addOnSuccessListener(result -> {
+                    signUpButton.setEnabled(true);
+
+                    if (result == EventRepository.SignUpResult.SIGNED_UP) {
+                        SubscribeAttendee();
+                        SendNotificationToOrganizer();
+
+                        Toast.makeText(
+                                getApplicationContext(),
+                                "Signed up successfully!",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                    } else {
+                        Toast.makeText(
+                                getApplicationContext(),
+                                "Already signed up.",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                    }
+
                     switchActivities();
-                }
-            }
-        });
+                })
+                .addOnFailureListener(error -> {
+                    signUpButton.setEnabled(true);
+
+                    Log.e(
+                            "Firestore",
+                            "Failed to sign attendee up for event",
+                            error
+                    );
+
+                    Toast.makeText(
+                            getApplicationContext(),
+                            "Unable to sign up for event",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                });
     }
 
     /**

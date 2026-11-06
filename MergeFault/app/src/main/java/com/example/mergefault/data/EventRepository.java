@@ -11,6 +11,7 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
+import com.google.firebase.firestore.WriteBatch;
 import com.google.firebase.firestore.QuerySnapshot;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.storage.FirebaseStorage;
@@ -20,16 +21,19 @@ import com.google.firebase.storage.StorageReference;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class EventRepository {
 
+    private final FirebaseFirestore db;
     private final CollectionReference eventsRef;
     private final CollectionReference attendeesRef;
     private final FirebaseStorage storage;
 
     public EventRepository() {
-        FirebaseFirestore db = FirebaseFirestore.getInstance();
+        db = FirebaseFirestore.getInstance();
         eventsRef = db.collection("events");
         attendeesRef = db.collection("attendees");
         storage = FirebaseStorage.getInstance();
@@ -164,6 +168,143 @@ public class EventRepository {
                     DocumentSnapshot attendeeDocument = task.getResult();
                     return attendeeDocument != null && attendeeDocument.exists();
                 });
+    }
+
+    /**
+     * Result of attempting to sign an attendee up for an event.
+     */
+    public enum SignUpResult {
+        SIGNED_UP,
+        ALREADY_SIGNED_UP
+    }
+
+    /**
+     * Adds an attendee to an event and records the event on the attendee profile.
+     * Both writes are performed in the same transaction.
+     *
+     * @param eventId Firestore document ID of the event
+     * @param attendeeId Firestore document ID of the attendee
+     * @return a Task describing whether a new signup was created
+     */
+    public Task<SignUpResult> signUpAttendee(
+            String eventId,
+            String attendeeId
+    ) {
+        DocumentReference attendeeRef =
+                attendeesRef.document(attendeeId);
+
+        DocumentReference eventAttendeeRef =
+                eventsRef
+                        .document(eventId)
+                        .collection("attendees")
+                        .document(attendeeId);
+
+        return db.runTransaction(transaction -> {
+            DocumentSnapshot signupDocument =
+                    transaction.get(eventAttendeeRef);
+
+            if (signupDocument.exists()) {
+                return SignUpResult.ALREADY_SIGNED_UP;
+            }
+
+            Map<String, Object> eventAttendeeData = new HashMap<>();
+            eventAttendeeData.put("CheckedIn", false);
+            eventAttendeeData.put("CheckedInCount", 0);
+
+            transaction.set(
+                    eventAttendeeRef,
+                    eventAttendeeData
+            );
+
+            transaction.update(
+                    attendeeRef,
+                    "signedInEvents",
+                    FieldValue.arrayUnion(eventId)
+            );
+
+            return SignUpResult.SIGNED_UP;
+        });
+    }
+
+    /**
+     * Removes an attendee from an event and removes the event from the attendee
+     * profile in one atomic batch.
+     *
+     * @param eventId Firestore document ID of the event
+     * @param attendeeId Firestore document ID of the attendee
+     * @return a Task that completes when both writes have committed
+     */
+    public Task<Void> withdrawAttendee(
+            String eventId,
+            String attendeeId
+    ) {
+        DocumentReference attendeeRef =
+                attendeesRef.document(attendeeId);
+
+        DocumentReference eventAttendeeRef =
+                eventsRef
+                        .document(eventId)
+                        .collection("attendees")
+                        .document(attendeeId);
+
+        WriteBatch batch = db.batch();
+        batch.delete(eventAttendeeRef);
+        batch.update(
+                attendeeRef,
+                "signedInEvents",
+                FieldValue.arrayRemove(eventId)
+        );
+
+        return batch.commit();
+    }
+
+    /**
+     * Records an attendee check-in and increments the check-in count.
+     *
+     * @param eventId Firestore document ID of the event
+     * @param attendeeId Firestore document ID of the attendee
+     * @param locationInfo text representation of the attendee's check-in location
+     * @return a Task containing false when the attendee is not signed up
+     */
+    public Task<Boolean> checkInAttendee(
+            String eventId,
+            String attendeeId,
+            String locationInfo
+    ) {
+        DocumentReference eventAttendeeRef =
+                eventsRef
+                        .document(eventId)
+                        .collection("attendees")
+                        .document(attendeeId);
+
+        return db.runTransaction(transaction -> {
+            DocumentSnapshot attendeeDocument =
+                    transaction.get(eventAttendeeRef);
+
+            if (!attendeeDocument.exists()) {
+                return false;
+            }
+
+            Long currentCheckInCount =
+                    attendeeDocument.getLong("CheckedInCount");
+
+            long updatedCheckInCount =
+                    (currentCheckInCount != null
+                            ? currentCheckInCount
+                            : 0L) + 1L;
+
+            Map<String, Object> checkInData = new HashMap<>();
+            checkInData.put("CheckedIn", true);
+            checkInData.put("CheckedInCount", updatedCheckInCount);
+            checkInData.put("CheckInLocation", locationInfo);
+
+            transaction.update(
+                    eventAttendeeRef,
+                    checkInData
+            );
+
+            return true;
+        });
     }
 
     /**

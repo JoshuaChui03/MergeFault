@@ -17,6 +17,7 @@ import androidx.appcompat.widget.SwitchCompat;
 import com.google.android.gms.tasks.Task;
 import com.google.firebase.firestore.*;
 import com.google.firebase.messaging.FirebaseMessaging;
+import com.example.mergefault.data.EventRepository;
 import com.squareup.picasso.Picasso;
 
 import java.util.Objects;
@@ -29,8 +30,7 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
     private String eventId;
     private FirebaseFirestore db;
     private CollectionReference eventRef;
-    private CollectionReference eventAttendeeRef;
-    private CollectionReference attendeeRef;
+    private EventRepository eventRepository;
     private TextView location;
     private TextView description;
     private TextView time;
@@ -67,8 +67,7 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
         // Receive eventId and parentActivity from the previous activity
         db = FirebaseFirestore.getInstance();
         eventRef = db.collection("events");
-        attendeeRef = db.collection("attendees");
-        eventAttendeeRef = db.collection("events").document(eventId).collection("attendees");
+        eventRepository = new EventRepository();
 
         // Set up snapshot listener to listen to changes in the event collection on firestore
         eventRef.addSnapshotListener(new EventListener<QuerySnapshot>() {
@@ -184,18 +183,58 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
         withdrawButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                FirebaseMessaging.getInstance().unsubscribeFromTopic(eventId);
+                String attendeeId =
+                        sharedPreferences.getString("attendeeId", null);
 
-                sharedPreferences.edit()
-                        .remove("notifications_" + eventId)
-                        .apply();
+                if (attendeeId == null) {
+                    Toast.makeText(
+                            getApplicationContext(),
+                            "You have no profile",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                    return;
+                }
 
-                eventAttendeeRef.document(sharedPreferences.getString("attendeeId", "")).delete();
-                attendeeRef.document(sharedPreferences.getString("attendeeId", "")).update("signedInEvents", FieldValue.arrayRemove(eventId));
-                Toast.makeText(getApplicationContext(), "Withdrew sign up", Toast.LENGTH_SHORT).show();
-                Intent intent = new Intent(AttendeeViewEventDetailsActivity.this, AttendeeSignedUpEventsActivity.class);
-                startActivity(intent);
-                finish();
+                withdrawButton.setEnabled(false);
+
+                eventRepository
+                        .withdrawAttendee(eventId, attendeeId)
+                        .addOnSuccessListener(unused -> {
+                            FirebaseMessaging.getInstance()
+                                    .unsubscribeFromTopic(eventId);
+
+                            sharedPreferences.edit()
+                                    .remove("notifications_" + eventId)
+                                    .apply();
+
+                            Toast.makeText(
+                                    getApplicationContext(),
+                                    "Withdrew sign up",
+                                    Toast.LENGTH_SHORT
+                            ).show();
+
+                            Intent detailsIntent = new Intent(
+                                    AttendeeViewEventDetailsActivity.this,
+                                    AttendeeSignedUpEventsActivity.class
+                            );
+                            startActivity(detailsIntent);
+                            finish();
+                        })
+                        .addOnFailureListener(error -> {
+                            withdrawButton.setEnabled(true);
+
+                            Log.e(
+                                    "Firestore",
+                                    "Failed to withdraw attendee from event",
+                                    error
+                            );
+
+                            Toast.makeText(
+                                    getApplicationContext(),
+                                    "Unable to withdraw from event",
+                                    Toast.LENGTH_SHORT
+                            ).show();
+                        });
             }
         });
 

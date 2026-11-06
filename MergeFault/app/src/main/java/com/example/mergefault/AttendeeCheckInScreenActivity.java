@@ -21,15 +21,10 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.google.android.gms.location.FusedLocationProviderClient;
 import com.google.android.gms.location.LocationServices;
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.OnSuccessListener;
-import com.google.android.gms.tasks.Task;
-import com.google.firebase.firestore.*;
 import com.example.mergefault.data.EventRepository;
 import com.squareup.picasso.Picasso;
 
 import java.util.Date;
-import java.util.HashMap;
 
 import com.google.android.gms.location.Priority;
 import com.google.android.gms.tasks.CancellationTokenSource;
@@ -50,11 +45,8 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
     private Button cancelButton;
     private TextView descriptionText;
     private SharedPreferences sharedPreferences;
-    private CollectionReference eventAttendeeRef;
     private EventRepository eventRepository;
-    private Boolean attendeeCheckedIn = false;
     private String locationInfo = null;
-    private String eventName;
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -74,12 +66,6 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
 
         // Get shared preferences from device
         sharedPreferences = getSharedPreferences("UserProfile", Context.MODE_PRIVATE);
-
-        // Keep the attendee subcollection reference for the check-in write.
-        eventAttendeeRef = FirebaseFirestore.getInstance()
-                .collection("events")
-                .document(eventId)
-                .collection("attendees");
 
         eventRepository = new EventRepository();
 
@@ -116,7 +102,6 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
                     Date currentTime = new Date();
 
                     if (currentTime.before(event.getDateTime().getTime())) {
-                        eventName = event.getEventName();
                         locationText.setText(event.getLocation());
                         descriptionText.setText(event.getDescription());
                         timeText.setText(event.getDateTime().getTime().toString());
@@ -280,38 +265,64 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
      * This method checks in the attendee onto firebase and logs its check-in count and location
      */
     private void CheckInAttendee() {
-        eventAttendeeRef.document(sharedPreferences.getString("attendeeId", null)).get().addOnCompleteListener(new OnCompleteListener<DocumentSnapshot>() {
-            @Override
-            public void onComplete(@NonNull Task<DocumentSnapshot> task) {
-                if (task.isSuccessful()) {
-                    DocumentSnapshot doc = task.getResult();
-                    if (doc.exists()) {
-                        HashMap<String, Object> data = new HashMap<>();
-                        data.put("CheckedIn", true);
-                        data.put("CheckedInCount", FieldValue.increment(1));
-                        data.put("CheckInLocation", locationInfo);
-                        eventAttendeeRef.document(sharedPreferences.getString("attendeeId", null)).update(data).addOnSuccessListener(new OnSuccessListener<Void>() {
-                            @Override
-                            public void onSuccess(Void unused) {
-                                Toast.makeText(getApplicationContext(), "Successfully Checked In", Toast.LENGTH_SHORT).show();
-                                SendNotificationToOrganizer();
-                                Intent intent = new Intent(AttendeeCheckInScreenActivity.this, AttendeeHomeActivity.class);
-                                startActivity(intent);
-                                finish();
+        String attendeeId =
+                sharedPreferences.getString("attendeeId", null);
 
-                            }
-                        });
+        if (attendeeId == null) {
+            Toast.makeText(
+                    getApplicationContext(),
+                    "You have no profile",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return;
+        }
 
+        checkInButton.setEnabled(false);
+
+        eventRepository
+                .checkInAttendee(
+                        eventId,
+                        attendeeId,
+                        locationInfo
+                )
+                .addOnSuccessListener(checkedIn -> {
+                    if (checkedIn) {
+                        Toast.makeText(
+                                getApplicationContext(),
+                                "Successfully Checked In",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                        SendNotificationToOrganizer();
                     } else {
-                        Toast.makeText(getApplicationContext(), "Error: You have not signed up to this event", Toast.LENGTH_SHORT).show();
-                        Intent intent = new Intent(AttendeeCheckInScreenActivity.this, AttendeeHomeActivity.class);
-                        startActivity(intent);
-                        finish();
+                        Toast.makeText(
+                                getApplicationContext(),
+                                "Error: You have not signed up to this event",
+                                Toast.LENGTH_SHORT
+                        ).show();
                     }
-                }
-            }
-        });
 
+                    Intent homeIntent = new Intent(
+                            AttendeeCheckInScreenActivity.this,
+                            AttendeeHomeActivity.class
+                    );
+                    startActivity(homeIntent);
+                    finish();
+                })
+                .addOnFailureListener(error -> {
+                    checkInButton.setEnabled(true);
+
+                    Log.e(
+                            "Firestore",
+                            "Failed to check attendee into event",
+                            error
+                    );
+
+                    Toast.makeText(
+                            getApplicationContext(),
+                            "Unable to check in",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                });
     }
     /**
      * Sends a notification to the organizer of an event using Firebase Cloud Messaging.
