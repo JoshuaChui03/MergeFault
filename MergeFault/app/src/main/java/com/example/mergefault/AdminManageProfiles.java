@@ -15,29 +15,17 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.EventListener;
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.FirebaseFirestoreException;
-import com.google.firebase.firestore.QueryDocumentSnapshot;
-import com.google.firebase.firestore.QuerySnapshot;
 import com.example.mergefault.data.AttendeeRepository;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * This activity shows a list of events in real time on the firebase currently and the admin can delete or view each of them
  */
 public class AdminManageProfiles extends AppCompatActivity{
-    private CollectionReference attendeeRef;
     private AttendeeRepository attendeeRepository;
-    private String name;
-    private String phoneNum;
-    private String emailId;
-    private Boolean notificationPref;
-    private Boolean geolocationPref;
-    private String profImageURL;
-    private String attendeeId;
+    private AttendeeRepository.Subscription attendeeSubscription;
     private ArrayList<Attendee> attendees;
     private AttendeeArrayAdapter attendeeArrayAdapter;
     private ListView attendeeList;
@@ -53,8 +41,7 @@ public class AdminManageProfiles extends AppCompatActivity{
         cancelButton = findViewById(R.id.cancelButton);
         homeButton = findViewById(R.id.imageView);
 
-        // Listen to attendee profiles directly; shared attendee mutations live in the repository.
-        attendeeRef = FirebaseFirestore.getInstance().collection("attendees");
+        // Access attendee data through the shared repository.
         attendeeRepository = new AttendeeRepository();
 
         // Set up image attendee adapter and link it to the listview
@@ -79,41 +66,28 @@ public class AdminManageProfiles extends AppCompatActivity{
             }
         });
 
-        // Set up snapshot listener to listen to changes in the attendee collection on firestore and adds the attendees into a list
-        attendeeRef.addSnapshotListener(new EventListener<QuerySnapshot>() {
-            @Override
-            public void onEvent(@Nullable QuerySnapshot value, @Nullable FirebaseFirestoreException error) {
-                if (error != null) {
-                    Log.e("Firestore", error.toString());
-                    return;
-                }
-                if (value != null) {
-                    attendees.clear();
-                    for (QueryDocumentSnapshot doc : value){
-                        name = doc.getString("AttendeeName");
-                        if (doc.getString("AttendeePhoneNumber") != null) {
-                            phoneNum = doc.getString("AttendeePhoneNumber");
-                        } else {
-                            phoneNum = null;
-                        }
-                        emailId = doc.getString("AttendeeEmail");
-                        if (doc.getString("AttendeeProfile") != null) {
-                            profImageURL = doc.getString("AttendeeProfile");
-                        } else {
-                            profImageURL = null;
-                        }
-                        geolocationPref = doc.getBoolean("geoLocChecked");
-                        notificationPref = doc.getBoolean("notifChecked");
-                        attendeeId = doc.getId();
-
-                        attendees.add(new Attendee(name, phoneNum, emailId, notificationPref, geolocationPref, profImageURL, attendeeId));
+        // Keep the displayed profile list synchronized through the repository.
+        attendeeSubscription = attendeeRepository.listenToAttendees(
+                new AttendeeRepository.AttendeeListListener() {
+                    @Override
+                    public void onAttendeesChanged(
+                            List<Attendee> updatedAttendees
+                    ) {
+                        attendees.clear();
+                        attendees.addAll(updatedAttendees);
+                        attendeeArrayAdapter.notifyDataSetChanged();
                     }
-                } else if (value.isEmpty()) {
-                    attendees.clear();
+
+                    @Override
+                    public void onError(Exception error) {
+                        Log.e(
+                                "Firestore",
+                                "Failed to listen for attendee profiles",
+                                error
+                        );
+                    }
                 }
-                attendeeArrayAdapter.notifyDataSetChanged();
-            }
-        });
+        );
 
         // Set click listener for the "Cancel" button
         cancelButton.setOnClickListener(new View.OnClickListener() {
@@ -145,6 +119,15 @@ public class AdminManageProfiles extends AppCompatActivity{
                 finish();
             }
         });
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (attendeeSubscription != null) {
+            attendeeSubscription.remove();
+        }
+
+        super.onDestroy();
     }
 
     /**

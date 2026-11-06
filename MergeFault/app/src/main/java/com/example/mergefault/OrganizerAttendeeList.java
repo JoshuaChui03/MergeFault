@@ -13,43 +13,25 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.google.android.gms.tasks.OnSuccessListener;
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.EventListener;
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.FirebaseFirestoreException;
-import com.google.firebase.firestore.QueryDocumentSnapshot;
-import com.google.firebase.firestore.QuerySnapshot;
+import com.example.mergefault.data.AttendeeRepository;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * This activity displays the list of attendees for an event to the organizer.
  * It also provides functionality to count the number of attendees who have checked in or signed up for the event.
  */
 public class OrganizerAttendeeList extends AppCompatActivity{
-    private FirebaseFirestore db;
-    private CollectionReference attendeeRef;
-    private CollectionReference eventAttendeeRef;
-    private String name;
-    private String phoneNum;
-    private String emailId;
+    private AttendeeRepository attendeeRepository;
+    private AttendeeRepository.Subscription attendeeSubscription;
     private String eventId;
     private String organizerId;
-    private Boolean notificationPref;
-    private Boolean geolocationPref;
-    private String profImageURL;
-    private Integer checkInCount;
-    private Boolean checkedIn;
-    private String attendeeId;
     private ArrayList<Attendee> attendees;
     private AttendeeArrayAdapter attendeeArrayAdapter;
     private ListView attendeeList;
     private TextView checkInText;
     private TextView signUpText;
-    private Integer eventCheckInCount;
-    private Integer eventSignUpCount;
     private Button cancelButton;
     private ImageView homeButton;
     @Override
@@ -69,66 +51,46 @@ public class OrganizerAttendeeList extends AppCompatActivity{
         eventId = receiverIntent.getStringExtra("EventId");
         organizerId = receiverIntent.getStringExtra("OrganizerID");
 
-        // Get instance and reference to the firebase firestore
-        db = FirebaseFirestore.getInstance();
-        eventAttendeeRef = db.collection("events").document(eventId).collection("attendees");
-        attendeeRef = db.collection(("attendees"));
+        // Access attendee data through the shared repository.
+        attendeeRepository = new AttendeeRepository();
 
         // Set up attendee array adapter and link it to the listview
         attendees = new ArrayList<Attendee>();
         attendeeArrayAdapter = new AttendeeArrayAdapter(this,attendees,"organizer");
         attendeeList.setAdapter(attendeeArrayAdapter);
 
-        // Set up snapshot listener to listen to changes in the attendee sub-collection inside the selected event on firestore
-        eventAttendeeRef.addSnapshotListener(new EventListener<QuerySnapshot>() {
-            @Override
-            public void onEvent(@Nullable QuerySnapshot value, @Nullable FirebaseFirestoreException error) {
-                if (error != null) {
-                    Log.e("Firestore", error.toString());
-                    return;
-                }
-                if (value != null) {
-                    attendees.clear();
-                    eventCheckInCount = 0;
-                    eventSignUpCount = 0;
-                    for (QueryDocumentSnapshot doc : value) {
-                        doc.getData();
-                        attendeeRef.document(doc.getId()).get().addOnSuccessListener(new OnSuccessListener<DocumentSnapshot>() {
-                            @Override
-                            public void onSuccess(DocumentSnapshot documentSnapshot) {
-                                name = documentSnapshot.getString("AttendeeName");
-                                if (documentSnapshot.getString("AttendeePhoneNumber") != null) {
-                                    phoneNum = documentSnapshot.getString("AttendeePhoneNumber");
-                                } else {
-                                    phoneNum = null;
-                                }
-                                emailId = documentSnapshot.getString("AttendeeEmail");
-                                if (documentSnapshot.getString("AttendeeProfile") != null) {
-                                    profImageURL = documentSnapshot.getString("AttendeeProfile");
-                                } else {
-                                    profImageURL = null;
-                                }
-                                geolocationPref = documentSnapshot.getBoolean("geoLocChecked");
-                                notificationPref = documentSnapshot.getBoolean("notifChecked");
-                                checkInCount = doc.getLong("CheckedInCount").intValue();
-                                checkedIn = doc.getBoolean("CheckedIn");
-                                attendeeId = doc.getId();
-                                attendees.add(new Attendee(name, phoneNum, emailId, notificationPref, geolocationPref, profImageURL, checkInCount, checkedIn, attendeeId));
-                                attendeeArrayAdapter.notifyDataSetChanged();
+        // Keep event attendee membership synchronized through the repository.
+        attendeeSubscription = attendeeRepository.listenToEventAttendees(
+                eventId,
+                new AttendeeRepository.EventAttendeeListListener() {
+                    @Override
+                    public void onAttendeesChanged(
+                            List<Attendee> updatedAttendees,
+                            int checkInCount,
+                            int signUpCount
+                    ) {
+                        attendees.clear();
+                        attendees.addAll(updatedAttendees);
+                        attendeeArrayAdapter.notifyDataSetChanged();
 
-                                eventCheckInCount += checkInCount;
-                                checkInText.setText("Check-in Count: " + eventCheckInCount);
-                                signUpText.setText("Sign-up Count: " + eventSignUpCount);
+                        checkInText.setText(
+                                "Check-in Count: " + checkInCount
+                        );
+                        signUpText.setText(
+                                "Sign-up Count: " + signUpCount
+                        );
+                    }
 
-
-                            }
-                        });
-                        eventSignUpCount += 1;
+                    @Override
+                    public void onError(Exception error) {
+                        Log.e(
+                                "Firestore",
+                                "Failed to listen for event attendees",
+                                error
+                        );
                     }
                 }
-
-            }
-        });
+        );
 
         // Set click listener for the Logo
         homeButton.setOnClickListener(new View.OnClickListener() {
@@ -165,6 +127,15 @@ public class OrganizerAttendeeList extends AppCompatActivity{
                 finish();
             }
         });
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (attendeeSubscription != null) {
+            attendeeSubscription.remove();
+        }
+
+        super.onDestroy();
     }
 
 }
