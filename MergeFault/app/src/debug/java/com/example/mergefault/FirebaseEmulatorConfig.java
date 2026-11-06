@@ -1,30 +1,35 @@
 package com.example.mergefault;
 
-import android.app.Application;
-
-import androidx.test.runner.AndroidJUnitRunner;
-
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreSettings;
 import com.google.firebase.firestore.MemoryCacheSettings;
 import com.google.firebase.storage.FirebaseStorage;
 
 /**
- * Configures instrumentation tests to use the local Firestore emulator.
+ * Configures debug builds to use Firebase services running on the host machine.
  *
- * The Android emulator reaches the host machine through 10.0.2.2.
+ * Android emulators reach the host machine through 10.0.2.2.
  */
-public class FirestoreTestRunner extends AndroidJUnitRunner {
+public final class FirebaseEmulatorConfig {
 
-    @Override
-    public void callApplicationOnCreate(Application app) {
-        super.callApplicationOnCreate(app);
+    private static final String EMULATOR_HOST = "10.0.2.2";
+    private static final int FIRESTORE_PORT = 8080;
+    private static final int STORAGE_PORT = 9199;
 
-        FirebaseStorage storage = FirebaseStorage.getInstance();
-        storage.useEmulator("10.0.2.2", 9199);
+    private static boolean configured;
+
+    private FirebaseEmulatorConfig() {
+    }
+
+    public static synchronized void configure() {
+        if (configured) {
+            return;
+        }
+
+        FirebaseStorage.getInstance().useEmulator(EMULATOR_HOST, STORAGE_PORT);
 
         FirebaseFirestore firestore = FirebaseFirestore.getInstance();
-        firestore.useEmulator("10.0.2.2", 8080);
+        firestore.useEmulator(EMULATOR_HOST, FIRESTORE_PORT);
 
         FirebaseFirestoreSettings settings =
                 new FirebaseFirestoreSettings.Builder(
@@ -36,6 +41,6 @@ public class FirestoreTestRunner extends AndroidJUnitRunner {
                         .build();
 
         firestore.setFirestoreSettings(settings);
-
+        configured = true;
     }
 }
