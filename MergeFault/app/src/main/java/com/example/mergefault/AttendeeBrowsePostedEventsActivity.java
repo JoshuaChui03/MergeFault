@@ -79,7 +79,7 @@ public class AttendeeBrowsePostedEventsActivity extends AppCompatActivity {
         loadProfileImage();
 
         // Listen for event changes through the repository.
-        eventsListenerRegistration = eventRepository.listenToEvents(
+        eventsListenerRegistration = eventRepository.listenToPublishedEvents(
                 new EventRepository.EventsListener() {
                     @Override
                     public void onEventsChanged(List<Event> events) {

@@ -26,6 +26,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.fragment.app.DialogFragment;
 
+import com.example.mergefault.data.EventRepository;
 import com.google.android.gms.tasks.Continuation;
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.OnSuccessListener;
@@ -395,6 +396,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
         data.put("GeoLocOn", event.getGeoLocOn());
         data.put("OrganizerID", event.getOrganizerId());
         data.put("EventPoster", tempEventPoster);
+        data.put("Status", EventRepository.STATUS_DRAFT);
 
         eventRef.add(data).addOnSuccessListener(new OnSuccessListener<DocumentReference>() {
             /**

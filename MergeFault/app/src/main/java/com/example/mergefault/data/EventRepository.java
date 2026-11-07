@@ -28,6 +28,9 @@ import java.util.Map;
 public class EventRepository {
 
     private final FirebaseFirestore db;
+    public static final String STATUS_DRAFT = "draft";
+    public static final String STATUS_PUBLISHED = "published";
+
     private final CollectionReference eventsRef;
     private final CollectionReference attendeesRef;
     private final FirebaseStorage storage;
@@ -62,6 +65,47 @@ public class EventRepository {
 
             listener.onEventsChanged(events);
         });
+    }
+
+    /**
+     * Listens for events that are ready to be shown to attendees.
+     *
+     * Events created before the Status field was introduced are treated as
+     * published so existing demo data remains visible.
+     *
+     * @param listener callback that receives published Event objects
+     * @return registration that can be removed when the caller is destroyed
+     */
+    public ListenerRegistration listenToPublishedEvents(EventsListener listener) {
+        return eventsRef.addSnapshotListener((snapshot, error) -> {
+            if (error != null) {
+                listener.onError(error);
+                return;
+            }
+
+            List<Event> events = new ArrayList<>();
+
+            if (snapshot != null) {
+                for (DocumentSnapshot document : snapshot.getDocuments()) {
+                    String status = document.getString("Status");
+
+                    if (status == null || STATUS_PUBLISHED.equals(status)) {
+                        events.add(getEventFromDocument(document));
+                    }
+                }
+            }
+
+            listener.onEventsChanged(events);
+        });
+    }
+
+    /**
+     * Marks a draft event as ready for attendee discovery.
+     */
+    public Task<Void> publishEvent(String eventId) {
+        return eventsRef
+                .document(eventId)
+                .update("Status", STATUS_PUBLISHED);
     }
 
     /**

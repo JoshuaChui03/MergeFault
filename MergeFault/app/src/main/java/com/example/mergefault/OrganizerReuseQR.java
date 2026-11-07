@@ -9,12 +9,14 @@ import android.widget.AdapterView;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.ListView;
+import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.mergefault.data.EventRepository;
 import com.google.android.gms.tasks.Continuation;
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.OnSuccessListener;
@@ -168,9 +170,19 @@ public class OrganizerReuseQR extends AppCompatActivity {
                                             data.put("GeoLocOn", doc.get("GeoLocOn"));
                                             data.put("OrganizerID", doc.get("OrganizerID"));
                                             data.put("EventID", selectedEventId);
+                                            data.put("Status", EventRepository.STATUS_PUBLISHED);
                                             eventRef.document(selectedEventId).set(data).addOnCompleteListener(new OnCompleteListener<Void>() {
                                                 @Override
                                                 public void onComplete(@NonNull Task<Void> task) {
+                                                    if (!task.isSuccessful()) {
+                                                        Toast.makeText(
+                                                                OrganizerReuseQR.this,
+                                                                "Failed to reuse QR code",
+                                                                Toast.LENGTH_SHORT
+                                                        ).show();
+                                                        return;
+                                                    }
+
                                                     eventRef.document(eventId).delete();
                                                     eventPosterRef.delete();
                                                     Intent intent = new Intent(OrganizerReuseQR.this, OrganizerShareQR.class);

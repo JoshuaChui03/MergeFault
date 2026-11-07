@@ -15,8 +15,9 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.FirebaseFirestore;
+import com.example.mergefault.data.EventRepository;
+import com.google.android.gms.tasks.Task;
+import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageReference;
 import com.google.zxing.BarcodeFormat;
@@ -36,8 +37,7 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
     private Button cancelButton, shareCheckInButton, sharePromoteButton, shareBothButton;
     private ImageView homeButton;
     private String eventId;
-    private FirebaseFirestore db;
-    private CollectionReference eventRef;
+    private EventRepository eventRepository;
     private FirebaseStorage firebaseStorage;
     private StorageReference storageRef;
     private Bitmap checkInBitmap;
@@ -62,9 +62,7 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
         Intent intent = getIntent();
         eventId = intent.getStringExtra("EventId");
 
-        // Get instance and reference to the firebase firestore
-        db = FirebaseFirestore.getInstance();
-        eventRef = db.collection("events");
+        eventRepository = new EventRepository();
 
         // Get instance and reference to the firebase storage
         firebaseStorage = FirebaseStorage.getInstance();
@@ -73,8 +71,28 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
         // Generate QR codes for event check-in and promotion
         checkInBitmap = generateQRCode("CheckIn." + eventId, checkInQRImageView, "CheckIn");
         promoteBitmap = generateQRCode("Promotion."  + eventId, promoteQRImageView, "Promotion");
-        upload(eventId,checkInUri,"CheckIn");
-        upload(eventId,promoteUri,"Promotion");
+
+        if (checkInUri == null || promoteUri == null) {
+            Toast.makeText(
+                    this,
+                    "Failed to generate QR code image",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return;
+        }
+
+        Task<?> checkInUpload = upload(eventId, checkInUri, "CheckIn");
+        Task<?> promotionUpload = upload(eventId, promoteUri, "Promotion");
+
+        Tasks.whenAll(checkInUpload, promotionUpload)
+                .onSuccessTask(unused -> eventRepository.publishEvent(eventId))
+                .addOnFailureListener(error ->
+                        Toast.makeText(
+                                OrganizerGenerateAndShareQR.this,
+                                "Failed to finish event setup",
+                                Toast.LENGTH_SHORT
+                        ).show()
+                );
 
         // Set click listener for the "Share Check-In" button
         shareCheckInButton.setOnClickListener(new View.OnClickListener() {
@@ -284,9 +302,9 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
      * @param QRUri This is the QR uri that will be uploaded
      * @param type This tells the function if it is a check-in qr or promotional qr
      */
-    public void upload(String eventId, Uri QRUri, String type){
+    public Task<?> upload(String eventId, Uri QRUri, String type){
         StorageReference QRCode = storageRef.child( "QRCodes").child(type+ "/" + eventId + ".png");
-        QRCode.putFile(QRUri);
+        return QRCode.putFile(QRUri);
     }
 
 
