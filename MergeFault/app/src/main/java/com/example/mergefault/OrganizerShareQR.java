@@ -16,8 +16,8 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageReference;
+import com.example.mergefault.data.EventMediaRepository;
+import com.google.android.gms.tasks.Task;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -34,10 +34,7 @@ public class OrganizerShareQR extends AppCompatActivity {
     private String eventId;
     private String parentActivity;
     private String organizerId;
-    private FirebaseStorage firebaseStorage;
-    private StorageReference storageRef;
-    private StorageReference eventCheckInQRRef;
-    private StorageReference eventPromoteQRRef;
+    private EventMediaRepository eventMediaRepository;
     private Bitmap checkInBitmap;
     private Bitmap promoteBitmap;
     private Uri checkInUri;
@@ -63,16 +60,10 @@ public class OrganizerShareQR extends AppCompatActivity {
         organizerId = intent.getStringExtra("OrganizerID");
         parentActivity = intent.getStringExtra("ParentActivity");
 
-        // Get instance and reference to the firebase storage
-        firebaseStorage = FirebaseStorage.getInstance();
-        storageRef = firebaseStorage.getReference();
+        eventMediaRepository = new EventMediaRepository();
 
-        // Storage references for this event's QR codes.
-        eventCheckInQRRef = storageRef.child("QRCodes").child("CheckIn/" + eventId + ".png");
-        eventPromoteQRRef = storageRef.child("QRCodes").child("Promotion/" + eventId + ".png");
-
-        loadQrCode(eventCheckInQRRef, checkInQRImageView, true);
-        loadQrCode(eventPromoteQRRef, promoteQRImageView, false);
+        loadQrCode(eventMediaRepository.getCheckInQrBytes(eventId), checkInQRImageView, true);
+        loadQrCode(eventMediaRepository.getPromotionQrBytes(eventId), promoteQRImageView, false);
 
         // Set click listener for the Logo
         homeButton.setOnClickListener(new View.OnClickListener() {
@@ -233,13 +224,11 @@ public class OrganizerShareQR extends AppCompatActivity {
      * Downloads a QR code directly from Firebase Storage and prepares it for sharing.
      */
     private void loadQrCode(
-            StorageReference qrReference,
+            Task<byte[]> qrTask,
             ImageView imageView,
             boolean isCheckInQr
     ) {
-        final long maxQrCodeSizeBytes = 5L * 1024L * 1024L;
-
-        qrReference.getBytes(maxQrCodeSizeBytes)
+        qrTask
                 .addOnSuccessListener(bytes -> {
                     Bitmap bitmap = BitmapFactory.decodeByteArray(
                             bytes,

@@ -15,11 +15,8 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
 
+import com.example.mergefault.data.EventMediaRepository;
 import com.example.mergefault.data.EventRepository;
-import com.google.android.gms.tasks.Task;
-import com.google.android.gms.tasks.Tasks;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageReference;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.MultiFormatWriter;
 import com.google.zxing.common.BitMatrix;
@@ -37,9 +34,8 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
     private Button cancelButton, shareCheckInButton, sharePromoteButton, shareBothButton;
     private ImageView homeButton;
     private String eventId;
+    private EventMediaRepository eventMediaRepository;
     private EventRepository eventRepository;
-    private FirebaseStorage firebaseStorage;
-    private StorageReference storageRef;
     private Bitmap checkInBitmap;
     private Bitmap promoteBitmap;
     private Uri checkInUri;
@@ -63,10 +59,7 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
         eventId = intent.getStringExtra("EventId");
 
         eventRepository = new EventRepository();
-
-        // Get instance and reference to the firebase storage
-        firebaseStorage = FirebaseStorage.getInstance();
-        storageRef = firebaseStorage.getReference();
+        eventMediaRepository = new EventMediaRepository();
 
         // Generate QR codes for event check-in and promotion
         checkInBitmap = generateQRCode("CheckIn." + eventId, checkInQRImageView, "CheckIn");
@@ -81,10 +74,12 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
             return;
         }
 
-        Task<?> checkInUpload = upload(eventId, checkInUri, "CheckIn");
-        Task<?> promotionUpload = upload(eventId, promoteUri, "Promotion");
-
-        Tasks.whenAll(checkInUpload, promotionUpload)
+        eventMediaRepository
+                .uploadEventQrCodes(
+                        eventId,
+                        checkInUri,
+                        promoteUri
+                )
                 .onSuccessTask(unused -> eventRepository.publishEvent(eventId))
                 .addOnFailureListener(error ->
                         Toast.makeText(
@@ -295,17 +290,4 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
         // Start the chooser for sharing
         startActivity(Intent.createChooser(shareIntent, "Share QR Code"));
     }
-
-    /**
-     * This method uploads qr uri to the firebase storage
-     * @param eventId This is the event id of the created event
-     * @param QRUri This is the QR uri that will be uploaded
-     * @param type This tells the function if it is a check-in qr or promotional qr
-     */
-    public Task<?> upload(String eventId, Uri QRUri, String type){
-        StorageReference QRCode = storageRef.child( "QRCodes").child(type+ "/" + eventId + ".png");
-        return QRCode.putFile(QRUri);
-    }
-
-
 }

@@ -26,8 +26,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.fragment.app.DialogFragment;
 
+import com.example.mergefault.data.EventMediaRepository;
 import com.example.mergefault.data.EventRepository;
-import com.google.android.gms.tasks.Continuation;
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.OnSuccessListener;
 import com.google.android.gms.tasks.Task;
@@ -40,9 +40,6 @@ import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.messaging.FirebaseMessaging;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageReference;
-import com.google.firebase.storage.UploadTask;
 
 import java.util.Calendar;
 import java.util.Date;
@@ -79,12 +76,10 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
     private Calendar dateTime = Calendar.getInstance();
     private Integer attendeeLimit;
     private Uri selectedImage = null;
-    private Uri downloadUrl;
     private Uri tempEventPoster = Uri.parse("https://firebasestorage.googleapis.com/v0/b/eventlisttest-5190e.appspot.com/o/eventPosters%2Feventposter.png?alt=media&token=7b06ed59-eb3b-40a2-acaf-0e3b3aa30b25");
     private FirebaseFirestore db;
     private CollectionReference eventRef;
-    private FirebaseStorage firebaseStorage;
-    private StorageReference storageRef;
+    private EventMediaRepository eventMediaRepository;
     private PlacesClient placesClient;
 
     @Override
@@ -116,9 +111,8 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
         db = FirebaseFirestore.getInstance();
         eventRef = db.collection("events");
 
-        // Get instance and reference to the firebase storage
-        firebaseStorage = FirebaseStorage.getInstance();
-        storageRef = firebaseStorage.getReference();
+        // Repository responsible for event posters and QR media.
+        eventMediaRepository = new EventMediaRepository();
 
         // Create places client to be used
         placesClient = Places.createClient(this);
@@ -430,33 +424,30 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
      * @param documentReference This is the documentReference to event on the firebase
      */
     public void getDownloadUrl(Event event, DocumentReference documentReference) {
-        StorageReference eventPosterRef = storageRef.child("eventPosters/" + event.getEventID() + ".jpg");
-        UploadTask uploadTask = eventPosterRef.putFile(event.getEventPoster());
-
-        Task<Uri> urlTask = uploadTask.continueWithTask(new Continuation<UploadTask.TaskSnapshot, Task<Uri>>() {
-            @Override
-            public Task<Uri> then(@NonNull Task<UploadTask.TaskSnapshot> task) throws Exception {
-                if (!task.isSuccessful()) {
-                    throw task.getException();
-                }
-                // Continue with the task to get the download URL
-                return eventPosterRef.getDownloadUrl();
-            }
-        }).addOnCompleteListener(new OnCompleteListener<Uri>() {
-            @Override
-            public void onComplete(@NonNull Task<Uri> task) {
-                if (task.isSuccessful()) {
-                    downloadUrl = task.getResult();
+        eventMediaRepository
+                .uploadEventPoster(
+                        event.getEventID(),
+                        event.getEventPoster()
+                )
+                .addOnSuccessListener(downloadUrl -> {
                     event.setEventPoster(downloadUrl);
-                    documentReference.update("EventPoster", downloadUrl).addOnSuccessListener(new OnSuccessListener<Void>() {
-                        @Override
-                        public void onSuccess(Void unused) {
-                            switchActivities(eventId, selectedImage);
-                        }
-                    });
-                }
-            }
-        });
+
+                    documentReference
+                            .update("EventPoster", downloadUrl)
+                            .addOnSuccessListener(unused ->
+                                    switchActivities(
+                                            eventId,
+                                            selectedImage
+                                    )
+                            );
+                })
+                .addOnFailureListener(error ->
+                        Toast.makeText(
+                                OrganizerAddEventActivity.this,
+                                "Failed to upload event poster",
+                                Toast.LENGTH_SHORT
+                        ).show()
+                );
     }
 
     /**

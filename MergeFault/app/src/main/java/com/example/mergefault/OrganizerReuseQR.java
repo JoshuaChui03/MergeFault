@@ -16,10 +16,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.mergefault.data.EventMediaRepository;
 import com.example.mergefault.data.EventRepository;
-import com.google.android.gms.tasks.Continuation;
 import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.OnSuccessListener;
 import com.google.android.gms.tasks.Task;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -28,11 +27,6 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.google.firebase.firestore.QuerySnapshot;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.ListResult;
-import com.google.firebase.storage.StorageReference;
-import com.google.firebase.storage.StreamDownloadTask;
-import com.google.firebase.storage.UploadTask;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,9 +37,7 @@ import java.util.HashMap;
 public class OrganizerReuseQR extends AppCompatActivity {
     private String eventId;
     private Uri selectedImage;
-    private FirebaseStorage firebaseStorage;
-    private StorageReference eventCheckInQRRef;
-    private StorageReference eventPosterRef;
+    private EventMediaRepository eventMediaRepository;
     private FirebaseFirestore db;
     private CollectionReference eventRef;
     private QRArrayAdapter qrArrayAdapter;
@@ -74,10 +66,8 @@ public class OrganizerReuseQR extends AppCompatActivity {
         db = FirebaseFirestore.getInstance();
         eventRef = db.collection("events");
 
-        // Get instance and reference to the firebase storage
-        firebaseStorage = FirebaseStorage.getInstance();
-        eventPosterRef = firebaseStorage.getReference().child( "eventPosters/" + eventId + ".jpg");
-        eventCheckInQRRef = firebaseStorage.getReference().child("QRCodes").child("CheckIn");
+        // Repository responsible for event posters and QR media.
+        eventMediaRepository = new EventMediaRepository();
 
         // Set up array lists used to compare
         checkInQRList = new ArrayList<String>();
@@ -104,19 +94,16 @@ public class OrganizerReuseQR extends AppCompatActivity {
                     for (QueryDocumentSnapshot doc : value){
                         eventIdList.add(doc.getId());
                     }
-                    eventCheckInQRRef.listAll().addOnSuccessListener(new OnSuccessListener<ListResult>() {
-                        @Override
-                        public void onSuccess(ListResult listResult) {
-                            for (StorageReference item : listResult.getItems()) {
-                                String eventId = item.getName().substring(0,item.getName().indexOf("."));
-                                checkInQRList.add(eventId);
-                            }
-                            expiredEventIdList.clear(); // Clear the existing data
-                            expiredEventIdList.addAll(checkInQRList); // Add all new data
-                            expiredEventIdList.removeAll(eventIdList); // Remove expired events
-                            qrArrayAdapter.notifyDataSetChanged(); // Notify adapter of changes
-                        }
-                    });
+                    eventMediaRepository
+                            .listCheckInQrEventIds()
+                            .addOnSuccessListener(qrEventIds -> {
+                                checkInQRList.clear();
+                                checkInQRList.addAll(qrEventIds);
+                                expiredEventIdList.clear();
+                                expiredEventIdList.addAll(checkInQRList);
+                                expiredEventIdList.removeAll(eventIdList);
+                                qrArrayAdapter.notifyDataSetChanged();
+                            });
                 }
             }
         });
@@ -125,14 +112,6 @@ public class OrganizerReuseQR extends AppCompatActivity {
         prevQRListView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
             @Override
             public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                eventPosterRef.getStream().addOnCompleteListener(new OnCompleteListener<StreamDownloadTask.TaskSnapshot>() {
-                    @Override
-                    public void onComplete(@NonNull Task<StreamDownloadTask.TaskSnapshot> task) {
-                        if (task.isSuccessful()) {
-                            task.getResult();
-                        }
-                    }
-                });
                 String selectedEventId = expiredEventIdList.get(position);
                 eventRef.document(eventId).get().addOnCompleteListener(new OnCompleteListener<DocumentSnapshot>() {
                     @Override
@@ -142,20 +121,12 @@ public class OrganizerReuseQR extends AppCompatActivity {
                             if (doc.exists()) {
                                 HashMap<String, Object> data = new HashMap<>();
 
-                                StorageReference newEventPosterRef = firebaseStorage.getReference().child( "eventPosters/" + selectedEventId + ".jpg");
-                                UploadTask uploadTask = newEventPosterRef.putFile(selectedImage);
-
-                                Task<Uri> urlTask = uploadTask.continueWithTask(new Continuation<UploadTask.TaskSnapshot, Task<Uri>>() {
-                                    @Override
-                                    public Task<Uri> then(@NonNull Task<UploadTask.TaskSnapshot> task) throws Exception {
-                                        if (!task.isSuccessful()) {
-                                            throw task.getException();
-                                        }
-
-                                        // Continue with the task to get the download URL
-                                        return newEventPosterRef.getDownloadUrl();
-                                    }
-                                }).addOnCompleteListener(new OnCompleteListener<Uri>() {
+                                eventMediaRepository
+                                        .uploadEventPoster(
+                                                selectedEventId,
+                                                selectedImage
+                                        )
+                                        .addOnCompleteListener(new OnCompleteListener<Uri>() {
                                     @Override
                                     public void onComplete(@NonNull Task<Uri> task) {
                                         if (task.isSuccessful()) {
@@ -184,7 +155,8 @@ public class OrganizerReuseQR extends AppCompatActivity {
                                                     }
 
                                                     eventRef.document(eventId).delete();
-                                                    eventPosterRef.delete();
+                                                    eventMediaRepository
+                                                            .deleteEventPoster(eventId);
                                                     Intent intent = new Intent(OrganizerReuseQR.this, OrganizerShareQR.class);
                                                     intent.putExtra("EventId", selectedEventId);
                                                     intent.putExtra("ParentActivity", "OrganizerReuseQR");
@@ -207,7 +179,7 @@ public class OrganizerReuseQR extends AppCompatActivity {
             @Override
             public void onClick(View v) {
                 Intent intent = new Intent(OrganizerReuseQR.this, OrganizerHomeActivity.class);
-                eventPosterRef.delete();
+                eventMediaRepository.deleteEventPoster(eventId);
                 eventRef.document(eventId).delete();
                 startActivity(intent);
                 finish();
