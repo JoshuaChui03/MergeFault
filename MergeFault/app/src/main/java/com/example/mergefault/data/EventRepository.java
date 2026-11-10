@@ -167,11 +167,73 @@ public class EventRepository {
     }
 
     /**
+     * Updates the editable fields of an existing event in one Firestore write.
+     *
+     * The event's publication status and document ID are intentionally left
+     * unchanged.
+     */
+    public Task<Void> updateEvent(Event event) {
+        Map<String, Object> data =
+                new HashMap<>();
+
+        data.put(
+                "Location",
+                event.getLocation()
+        );
+
+        data.put(
+                "PlaceID",
+                event.getPlaceId()
+        );
+
+        data.put(
+                "DateTime",
+                event.getDateTime().getTime()
+        );
+
+        data.put(
+                "AttendeeLimit",
+                event.getAttendeeLimit()
+        );
+
+        data.put(
+                "EventName",
+                event.getEventName()
+        );
+
+        data.put(
+                "Description",
+                event.getDescription()
+        );
+
+        data.put(
+                "GeoLocOn",
+                event.getGeoLocOn()
+        );
+
+        data.put(
+                "OrganizerID",
+                event.getOrganizerId()
+        );
+
+        if (event.getEventPoster() != null) {
+            data.put(
+                    "EventPoster",
+                    event.getEventPoster().toString()
+            );
+        }
+
+        return eventsRef
+                .document(event.getEventID())
+                .update(data);
+    }
+
+    /**
      * Replaces a draft event with a published event that reuses an existing QR
      * code ID. The replacement write and draft deletion are committed atomically.
      *
      * @param draftEventId Firestore document ID of the temporary draft event
-     * @param reusedEventId Firestore document ID encoded in the QR code being reused
+     * @param reusedEveontId Firestore document ID encoded in the QR code being reused
      * @param eventPosterUrl download URL of the poster uploaded for the reused event ID
      * @return a Task that completes when the replacement and draft deletion commit
      */
