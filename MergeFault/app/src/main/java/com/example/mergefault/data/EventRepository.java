@@ -109,6 +109,64 @@ public class EventRepository {
     }
 
     /**
+     * Replaces a draft event with a published event that reuses an existing QR
+     * code ID. The replacement write and draft deletion are committed atomically.
+     *
+     * @param draftEventId Firestore document ID of the temporary draft event
+     * @param reusedEventId Firestore document ID encoded in the QR code being reused
+     * @param eventPosterUrl download URL of the poster uploaded for the reused event ID
+     * @return a Task that completes when the replacement and draft deletion commit
+     */
+    public Task<Void> replaceDraftWithReusedQr(
+            String draftEventId,
+            String reusedEventId,
+            Uri eventPosterUrl
+    ) {
+        DocumentReference draftEventRef =
+                eventsRef.document(draftEventId);
+
+        DocumentReference reusedEventRef =
+                eventsRef.document(reusedEventId);
+
+        return draftEventRef
+                .get()
+                .onSuccessTask(document -> {
+                    if (!document.exists()) {
+                        return Tasks.forException(
+                                new IllegalStateException(
+                                        "Draft event no longer exists"
+                                )
+                        );
+                    }
+
+                    Map<String, Object> data = new HashMap<>();
+                    data.put("EventPoster", eventPosterUrl);
+                    data.put("Location", document.get("Location"));
+                    data.put("PlaceID", document.get("PlaceID"));
+                    data.put("DateTime", document.get("DateTime"));
+                    data.put("AttendeeLimit", document.get("AttendeeLimit"));
+                    data.put("EventName", document.get("EventName"));
+                    data.put("Description", document.get("Description"));
+                    data.put("GeoLocOn", document.get("GeoLocOn"));
+                    data.put("OrganizerID", document.get("OrganizerID"));
+                    data.put("EventID", reusedEventId);
+                    data.put("Status", STATUS_PUBLISHED);
+
+                    WriteBatch batch = db.batch();
+                    batch.set(reusedEventRef, data);
+                    batch.delete(draftEventRef);
+                    return batch.commit();
+                });
+    }
+
+    /**
+     * Deletes a draft event document that has not been published yet.
+     */
+    public Task<Void> deleteDraftEvent(String eventId) {
+        return eventsRef.document(eventId).delete();
+    }
+
+    /**
      * Callback used by callers that listen for event changes.
      */
     public interface EventsListener {

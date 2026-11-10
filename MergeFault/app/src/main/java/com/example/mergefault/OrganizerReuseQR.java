@@ -5,208 +5,327 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
-import android.widget.AdapterView;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.mergefault.data.EventMediaRepository;
 import com.example.mergefault.data.EventRepository;
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.Task;
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.EventListener;
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.FirebaseFirestoreException;
-import com.google.firebase.firestore.QueryDocumentSnapshot;
-import com.google.firebase.firestore.QuerySnapshot;
+import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.List;
 
 /**
- * This activity allows organizers to reuse an QR code from a expired event
+ * This activity allows organizers to reuse a QR code from an expired event.
  */
 public class OrganizerReuseQR extends AppCompatActivity {
+
     private String eventId;
     private Uri selectedImage;
+
     private EventMediaRepository eventMediaRepository;
-    private FirebaseFirestore db;
-    private CollectionReference eventRef;
+    private EventRepository eventRepository;
+    private ListenerRegistration eventListenerRegistration;
+
     private QRArrayAdapter qrArrayAdapter;
     private ListView prevQRListView;
     private Button cancelButton;
     private ImageView homeButton;
+
     private ArrayList<String> checkInQRList;
     private ArrayList<String> eventIdList;
     private ArrayList<String> expiredEventIdList;
+
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.organizer_reuse_qr);
 
-        // Get the necessary objects from the UI
+        // Get UI references.
         prevQRListView = findViewById(R.id.prevQRListView);
         homeButton = findViewById(R.id.imageView);
         cancelButton = findViewById(R.id.cancelButton);
 
-        // Receive eventId and selectedImage uri from the previous activity
+        // Receive the temporary draft event ID and poster URI.
         Intent intent = getIntent();
         eventId = intent.getStringExtra("EventId");
         selectedImage = intent.getData();
 
-        // Get instance and reference to the firebase firestore
-        db = FirebaseFirestore.getInstance();
-        eventRef = db.collection("events");
-
-        // Repository responsible for event posters and QR media.
+        eventRepository = new EventRepository();
         eventMediaRepository = new EventMediaRepository();
 
-        // Set up array lists used to compare
-        checkInQRList = new ArrayList<String>();
-        eventIdList = new ArrayList<String>();
+        checkInQRList = new ArrayList<>();
+        eventIdList = new ArrayList<>();
+        expiredEventIdList = new ArrayList<>();
 
-        // Set up QR array adapter and link it to the listview
-        expiredEventIdList = new ArrayList<String>();
-        qrArrayAdapter = new QRArrayAdapter(this, expiredEventIdList);
+        qrArrayAdapter = new QRArrayAdapter(
+                this,
+                expiredEventIdList
+        );
         prevQRListView.setAdapter(qrArrayAdapter);
 
-        // Set up snapshot listener to listen to changes in the event collection on firestore
-        // and compares the events to the QR codes in the firestore and see which ones do not
-        // have a event linked to them then compiles them in a list
-        eventRef.addSnapshotListener(new EventListener<QuerySnapshot>() {
-            @Override
-            public void onEvent(@Nullable QuerySnapshot value, @Nullable FirebaseFirestoreException error) {
-                if (error != null) {
-                    Log.e("Firestore", error.toString());
-                    return;
-                }
-                if (value != null){
-                    checkInQRList.clear();
-                    eventIdList.clear();
-                    for (QueryDocumentSnapshot doc : value){
-                        eventIdList.add(doc.getId());
-                    }
-                    eventMediaRepository
-                            .listCheckInQrEventIds()
-                            .addOnSuccessListener(qrEventIds -> {
-                                checkInQRList.clear();
-                                checkInQRList.addAll(qrEventIds);
-                                expiredEventIdList.clear();
-                                expiredEventIdList.addAll(checkInQRList);
-                                expiredEventIdList.removeAll(eventIdList);
-                                qrArrayAdapter.notifyDataSetChanged();
-                            });
-                }
-            }
-        });
+        /*
+         * Listen to events through EventRepository.
+         *
+         * Any check-in QR stored in Firebase Storage whose event ID is not
+         * currently present in Firestore is considered reusable.
+         */
+        eventListenerRegistration =
+                eventRepository.listenToEvents(
+                        new EventRepository.EventsListener() {
 
-        // Set click listener for the QR list and swaps the event id with the qr codes intended event id, as well as changing all of the things the event is associated to
-        prevQRListView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            @Override
-            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                String selectedEventId = expiredEventIdList.get(position);
-                eventRef.document(eventId).get().addOnCompleteListener(new OnCompleteListener<DocumentSnapshot>() {
-                    @Override
-                    public void onComplete(@NonNull Task<DocumentSnapshot> task) {
-                        if (task.isSuccessful()) {
-                            DocumentSnapshot doc = task.getResult();
-                            if (doc.exists()) {
-                                HashMap<String, Object> data = new HashMap<>();
+                            @Override
+                            public void onEventsChanged(List<Event> events) {
+                                eventIdList.clear();
+
+                                for (Event event : events) {
+                                    eventIdList.add(
+                                            event.getEventID()
+                                    );
+                                }
 
                                 eventMediaRepository
-                                        .uploadEventPoster(
-                                                selectedEventId,
-                                                selectedImage
-                                        )
-                                        .addOnCompleteListener(new OnCompleteListener<Uri>() {
-                                    @Override
-                                    public void onComplete(@NonNull Task<Uri> task) {
-                                        if (task.isSuccessful()) {
-                                            Uri downloadUrl = task.getResult();
-                                            data.put("EventPoster", downloadUrl);
-                                            data.put("Location", doc.get("Location"));
-                                            data.put("PlaceID", doc.get("PlaceID"));
-                                            data.put("DateTime", doc.get("DateTime"));
-                                            data.put("AttendeeLimit", doc.get("AttendeeLimit"));
-                                            data.put("EventName", doc.get("EventName"));
-                                            data.put("Description", doc.get("Description"));
-                                            data.put("GeoLocOn", doc.get("GeoLocOn"));
-                                            data.put("OrganizerID", doc.get("OrganizerID"));
-                                            data.put("EventID", selectedEventId);
-                                            data.put("Status", EventRepository.STATUS_PUBLISHED);
-                                            eventRef.document(selectedEventId).set(data).addOnCompleteListener(new OnCompleteListener<Void>() {
-                                                @Override
-                                                public void onComplete(@NonNull Task<Void> task) {
-                                                    if (!task.isSuccessful()) {
-                                                        Toast.makeText(
-                                                                OrganizerReuseQR.this,
-                                                                "Failed to reuse QR code",
-                                                                Toast.LENGTH_SHORT
-                                                        ).show();
-                                                        return;
-                                                    }
+                                        .listCheckInQrEventIds()
+                                        .addOnSuccessListener(
+                                                qrEventIds -> {
+                                                    checkInQRList.clear();
+                                                    checkInQRList.addAll(
+                                                            qrEventIds
+                                                    );
 
-                                                    eventRef.document(eventId).delete();
-                                                    eventMediaRepository
-                                                            .deleteEventPoster(eventId);
-                                                    Intent intent = new Intent(OrganizerReuseQR.this, OrganizerShareQR.class);
-                                                    intent.putExtra("EventId", selectedEventId);
-                                                    intent.putExtra("ParentActivity", "OrganizerReuseQR");
-                                                    startActivity(intent);
-                                                    finish();
+                                                    expiredEventIdList.clear();
+                                                    expiredEventIdList.addAll(
+                                                            checkInQRList
+                                                    );
+
+                                                    // Remove QR IDs belonging
+                                                    // to active events.
+                                                    expiredEventIdList.removeAll(
+                                                            eventIdList
+                                                    );
+
+                                                    qrArrayAdapter
+                                                            .notifyDataSetChanged();
                                                 }
-                                            });
-                                        }
-                                    }
-                                });
+                                        )
+                                        .addOnFailureListener(
+                                                storageError ->
+                                                        Log.e(
+                                                                "EventMedia",
+                                                                "Failed to list reusable QR codes",
+                                                                storageError
+                                                        )
+                                        );
+                            }
+
+                            @Override
+                            public void onError(Exception error) {
+                                Log.e(
+                                        "Firestore",
+                                        "Failed to listen for events",
+                                        error
+                                );
                             }
                         }
+                );
+
+        /*
+         * Reuse a QR ID for the new event.
+         *
+         * The poster is first uploaded under the reused event ID. Once that
+         * succeeds, EventRepository atomically writes the published event under
+         * the reused ID and deletes the temporary draft document.
+         */
+        prevQRListView.setOnItemClickListener(
+                (parent, view, position, id) -> {
+
+                    String selectedEventId =
+                            expiredEventIdList.get(position);
+
+                    // Prevent multiple selections while the operation runs.
+                    prevQRListView.setEnabled(false);
+
+                    eventMediaRepository
+                            .uploadEventPoster(
+                                    selectedEventId,
+                                    selectedImage
+                            )
+                            .onSuccessTask(
+                                    downloadUrl ->
+                                            eventRepository
+                                                    .replaceDraftWithReusedQr(
+                                                            eventId,
+                                                            selectedEventId,
+                                                            downloadUrl
+                                                    )
+                            )
+                            .addOnSuccessListener(
+                                    unused -> {
+                                        /*
+                                         * The draft Firestore document has
+                                         * already been removed by the
+                                         * repository. Remove only its old
+                                         * poster from Storage here.
+                                         */
+                                        eventMediaRepository
+                                                .deleteEventPoster(eventId)
+                                                .addOnFailureListener(
+                                                        error ->
+                                                                Log.e(
+                                                                        "EventMedia",
+                                                                        "Failed to delete draft poster",
+                                                                        error
+                                                                )
+                                                );
+
+                                        Intent shareIntent =
+                                                new Intent(
+                                                        OrganizerReuseQR.this,
+                                                        OrganizerShareQR.class
+                                                );
+
+                                        shareIntent.putExtra(
+                                                "EventId",
+                                                selectedEventId
+                                        );
+
+                                        shareIntent.putExtra(
+                                                "ParentActivity",
+                                                "OrganizerReuseQR"
+                                        );
+
+                                        startActivity(shareIntent);
+                                        finish();
+                                    }
+                            )
+                            .addOnFailureListener(
+                                    error -> {
+                                        prevQRListView.setEnabled(true);
+
+                                        Log.e(
+                                                "Firestore",
+                                                "Failed to reuse QR code",
+                                                error
+                                        );
+
+                                        Toast.makeText(
+                                                OrganizerReuseQR.this,
+                                                "Failed to reuse QR code",
+                                                Toast.LENGTH_SHORT
+                                        ).show();
+                                    }
+                            );
+                }
+        );
+
+        // Return home and discard the unfinished draft.
+        homeButton.setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+
+                        eventMediaRepository
+                                .deleteEventPoster(eventId)
+                                .addOnFailureListener(
+                                        error ->
+                                                Log.e(
+                                                        "EventMedia",
+                                                        "Failed to delete draft poster",
+                                                        error
+                                                )
+                                );
+
+                        eventRepository
+                                .deleteDraftEvent(eventId)
+                                .addOnFailureListener(
+                                        error ->
+                                                Log.e(
+                                                        "Firestore",
+                                                        "Failed to delete draft event",
+                                                        error
+                                                )
+                                );
+
+                        Intent homeIntent =
+                                new Intent(
+                                        OrganizerReuseQR.this,
+                                        OrganizerHomeActivity.class
+                                );
+
+                        startActivity(homeIntent);
+                        finish();
                     }
-                });
-            }
-        });
+                }
+        );
 
-        // Set click listener for the Logo
-        homeButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(OrganizerReuseQR.this, OrganizerHomeActivity.class);
-                eventMediaRepository.deleteEventPoster(eventId);
-                eventRef.document(eventId).delete();
-                startActivity(intent);
-                finish();
-            }
-        });
+        // Return to the New / Reuse QR selection screen.
+        cancelButton.setOnClickListener(
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
 
-        // Set click listener for the "Cancel" button
-        cancelButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(OrganizerReuseQR.this, OrganizerNewOrReuseQR.class);
-                intent.putExtra("EventId", eventId);
-                startActivity(intent);
-                finish();
-            }
-        });
+                        Intent cancelIntent =
+                                new Intent(
+                                        OrganizerReuseQR.this,
+                                        OrganizerNewOrReuseQR.class
+                                );
 
-        // Set what happens when back button is pressed
-        OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                Intent intent = new Intent(OrganizerReuseQR.this, OrganizerNewOrReuseQR.class);
-                intent.putExtra("EventId", eventId);
-                startActivity(intent);
-                finish();
-            }
-        };
-        OrganizerReuseQR.this.getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
+                        cancelIntent.putExtra(
+                                "EventId",
+                                eventId
+                        );
+
+                        startActivity(cancelIntent);
+                        finish();
+                    }
+                }
+        );
+
+        OnBackPressedCallback onBackPressedCallback =
+                new OnBackPressedCallback(true) {
+
+                    @Override
+                    public void handleOnBackPressed() {
+
+                        Intent backIntent =
+                                new Intent(
+                                        OrganizerReuseQR.this,
+                                        OrganizerNewOrReuseQR.class
+                                );
+
+                        backIntent.putExtra(
+                                "EventId",
+                                eventId
+                        );
+
+                        startActivity(backIntent);
+                        finish();
+                    }
+                };
+
+        getOnBackPressedDispatcher()
+                .addCallback(
+                        this,
+                        onBackPressedCallback
+                );
+    }
+
+    /**
+     * Remove the Firestore listener when this screen is destroyed so it does
+     * not continue receiving updates after the Activity has gone away.
+     */
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+
+        if (eventListenerRegistration != null) {
+            eventListenerRegistration.remove();
+        }
     }
 }
