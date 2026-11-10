@@ -29,26 +29,24 @@ import androidx.fragment.app.DialogFragment;
 import com.example.mergefault.data.EventMediaRepository;
 import com.example.mergefault.data.EventRepository;
 import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.OnSuccessListener;
 import com.google.android.gms.tasks.Task;
-import com.google.android.libraries.places.api.Places;
-import com.google.android.libraries.places.api.net.PlacesClient;
 import com.google.android.libraries.places.api.model.AutocompletePrediction;
 import com.google.android.libraries.places.widget.PlaceAutocomplete;
 import com.google.android.libraries.places.widget.PlaceAutocompleteActivity;
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentReference;
-import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.messaging.FirebaseMessaging;
 
 import java.util.Calendar;
 import java.util.Date;
-import java.util.HashMap;
 
 /**
- * This is the activity where the organizer creates an event
+ * Activity where an organizer creates a new event.
  */
-public class OrganizerAddEventActivity extends AppCompatActivity implements TimePickerDialog.OnTimeSetListener, DatePickerDialog.OnDateSetListener, AddLimitFragment.AddLimitDialogListener , AddDescriptionFragment.AddDescriptionDialogListener {
+public class OrganizerAddEventActivity extends AppCompatActivity
+        implements TimePickerDialog.OnTimeSetListener,
+        DatePickerDialog.OnDateSetListener,
+        AddLimitFragment.AddLimitDialogListener,
+        AddDescriptionFragment.AddDescriptionDialogListener {
+
     private Button editAddressButton;
     private Button editTimeButton;
     private Button editDateButton;
@@ -56,190 +54,217 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
     private Button createEventButton;
     private Button descriptionButton;
     private Button cancelButton;
+
     private ImageView homeButton;
+    private ImageView eventPosterImageView;
+
     private SwitchCompat geoLocSwitch;
+
     private TextView addressText;
     private TextView limitText;
     private TextView timeText;
     private TextView dayText;
-    private ImageView eventPosterImageView;
     private TextView descriptionText;
+
     private EditText eventNameEditText;
-    private String eventName = null;
+
+    private String eventName;
     private String organizerId;
-    private String location = null;
+    private String location;
     private String placeId;
-    private String description = null;
+    private String description;
     private String eventId;
-    private String time = null;
-    private String day = null;
-    private Calendar dateTime = Calendar.getInstance();
+    private String time;
+    private String day;
+
+    private final Calendar dateTime = Calendar.getInstance();
+
     private Integer attendeeLimit;
-    private Uri selectedImage = null;
-    private Uri tempEventPoster = Uri.parse("https://firebasestorage.googleapis.com/v0/b/eventlisttest-5190e.appspot.com/o/eventPosters%2Feventposter.png?alt=media&token=7b06ed59-eb3b-40a2-acaf-0e3b3aa30b25");
-    private FirebaseFirestore db;
-    private CollectionReference eventRef;
+    private Uri selectedImage;
+
+    private EventRepository eventRepository;
     private EventMediaRepository eventMediaRepository;
-    private PlacesClient placesClient;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.organizer_add_event_details);
 
-        // Get the necessary objects from the UI
         editAddressButton = findViewById(R.id.locationSetButton);
         editTimeButton = findViewById(R.id.timeSetButton);
         editDateButton = findViewById(R.id.datSetButton);
         editLimitButton = findViewById(R.id.attendeeLimitSetButton);
         descriptionButton = findViewById(R.id.descriptionSetButton);
+
         geoLocSwitch = findViewById(R.id.switch1);
+
         addressText = findViewById(R.id.locationText);
         limitText = findViewById(R.id.attendeeLimitText);
         descriptionText = findViewById(R.id.descriptionText);
+
         eventNameEditText = findViewById(R.id.eventNameEditText);
         eventPosterImageView = findViewById(R.id.eventPosterImageView);
+
         createEventButton = findViewById(R.id.createEventButton);
         cancelButton = findViewById(R.id.cancelButton);
         homeButton = findViewById(R.id.logoImageView);
 
-        // Receive organizerId from the previous activity
-        Intent recieverIntent = getIntent();
-        organizerId = recieverIntent.getStringExtra("OrganizerID");
+        Intent receiverIntent = getIntent();
+        organizerId = receiverIntent.getStringExtra("OrganizerID");
 
-        // Get instance and reference to the firebase firestore
-        db = FirebaseFirestore.getInstance();
-        eventRef = db.collection("events");
-
-        // Repository responsible for event posters and QR media.
+        eventRepository = new EventRepository();
         eventMediaRepository = new EventMediaRepository();
 
-        // Create places client to be used
-        placesClient = Places.createClient(this);
+        homeButton.setOnClickListener(v -> {
+            Intent intent = new Intent(
+                    OrganizerAddEventActivity.this,
+                    OrganizerHomeActivity.class
+            );
 
-        // Set click listener for the Logo
-        homeButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(OrganizerAddEventActivity.this, OrganizerHomeActivity.class);
-                startActivity(intent);
-                finish();
-            }
+            startActivity(intent);
+            finish();
         });
 
-        // Set click listener for the event poster
-        eventPosterImageView.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                pickMedia.launch(new PickVisualMediaRequest.Builder()
-                        .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE)
-                        .build());
-            }
+        eventPosterImageView.setOnClickListener(v ->
+                pickMedia.launch(
+                        new PickVisualMediaRequest.Builder()
+                                .setMediaType(
+                                        ActivityResultContracts
+                                                .PickVisualMedia
+                                                .ImageOnly
+                                                .INSTANCE
+                                )
+                                .build()
+                )
+        );
+
+        editAddressButton.setOnClickListener(v -> {
+            Intent intent =
+                    new PlaceAutocomplete.IntentBuilder()
+                            .build(OrganizerAddEventActivity.this);
+
+            startAutocomplete.launch(intent);
         });
 
-        // Set click listener for the "Set Location" button
-        editAddressButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                // Start the autocomplete intent.
-                Intent intent =
-                        new PlaceAutocomplete.IntentBuilder()
-                                .build(OrganizerAddEventActivity.this);
+        editDateButton.setOnClickListener(v -> {
+            DialogFragment datePicker = new DatePickerFragment();
 
-                startAutocomplete.launch(intent);
-
-            }
+            datePicker.show(
+                    getSupportFragmentManager(),
+                    "Date Picker"
+            );
         });
 
-        // Set click listener for the "Set Day" button
-        editDateButton.setOnClickListener(new View.OnClickListener() {
-            /**
-             * this is on on click listener for the date button, it opens a new DatePickerFragment
-             * @param v The view that was clicked.
-             */
-            @Override
-            public void onClick(View v) {
-                // Start the date picker activity
-                DialogFragment datepicker = new DatePickerFragment();
-                datepicker.show(getSupportFragmentManager(), "Date Picker");
-            }
+        editTimeButton.setOnClickListener(v -> {
+            DialogFragment timePicker = new TimePickerFragment();
+
+            timePicker.show(
+                    getSupportFragmentManager(),
+                    "Time Picker"
+            );
         });
 
-        // Set click listener for the "Set Time" button
-        editTimeButton.setOnClickListener(new View.OnClickListener() {
-            /**
-             * this is on on click listener for the time button, it opens a new TimePickerFragment
-             * @param v The view that was clicked.
-             */
-            @Override
-            public void onClick(View v) {
-                // Start the time picker activity
-                DialogFragment timepicker = new TimePickerFragment();
-                timepicker.show(getSupportFragmentManager(), "Time Picker");
+        editLimitButton.setOnClickListener(v ->
+                new AddLimitFragment().show(
+                        getSupportFragmentManager(),
+                        "Add Limit"
+                )
+        );
+
+        descriptionButton.setOnClickListener(v ->
+                new AddDescriptionFragment().show(
+                        getSupportFragmentManager(),
+                        "Add Description"
+                )
+        );
+
+        createEventButton.setOnClickListener(v -> {
+            eventName =
+                    eventNameEditText
+                            .getText()
+                            .toString()
+                            .trim();
+
+            Date currentTime =
+                    Calendar.getInstance().getTime();
+
+            boolean requiredFieldsSet =
+                    location != null
+                            && day != null
+                            && time != null
+                            && !eventName.isEmpty()
+                            && selectedImage != null
+                            && description != null;
+
+            if (!requiredFieldsSet) {
+                Toast.makeText(
+                        getApplicationContext(),
+                        "Please enter all required info",
+                        Toast.LENGTH_SHORT
+                ).show();
+
+                return;
             }
+
+            if (!currentTime.before(dateTime.getTime())) {
+                Toast.makeText(
+                        getApplicationContext(),
+                        "Selected time has passed",
+                        Toast.LENGTH_SHORT
+                ).show();
+
+                return;
+            }
+
+            Event event = new Event(
+                    eventName,
+                    organizerId,
+                    location,
+                    dateTime,
+                    attendeeLimit,
+                    selectedImage,
+                    description,
+                    geoLocSwitch.isChecked(),
+                    null,
+                    placeId
+            );
+
+            addEvent(event);
         });
 
-        // Set click listener for the "Set Limit" button
-        editLimitButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                // Start the set limit fragment
-                new AddLimitFragment().show(getSupportFragmentManager(), "Add Limit");
-            }
-        });
+        OnBackPressedCallback callback =
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        Intent intent =
+                                new Intent(
+                                        OrganizerAddEventActivity.this,
+                                        OrganizerHomeActivity.class
+                                );
 
-        // Set click listener for the "Set Desc" button
-        descriptionButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                // Start the set description fragment
-                new AddDescriptionFragment().show(getSupportFragmentManager(), "Add Description");
-            }
-        });
-
-        // Set click listener for the "Create Event" button
-        createEventButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                eventName = eventNameEditText.getText().toString();
-                Date currentTime = Calendar.getInstance().getTime();
-                if (location != null && day != null && time != null && !eventName.equals("") && selectedImage != null && description != null) {
-                    if (currentTime.before(dateTime.getTime())) {
-                        eventName = eventNameEditText.getText().toString();
-                        addEvent(new Event(eventName, organizerId, location, dateTime, attendeeLimit, selectedImage, description, geoLocSwitch.isChecked(), eventId, placeId));
-                    } else {
-                        Toast.makeText(getApplicationContext(), "Selected time has passed", Toast.LENGTH_SHORT).show();
+                        startActivity(intent);
+                        finish();
                     }
-                } else {
-                    Toast.makeText(getApplicationContext(), "Please enter all required info", Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
+                };
 
-        // Set what happens when back button is pressed
-        OnBackPressedCallback callback = new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                Intent intent = new Intent(OrganizerAddEventActivity.this, OrganizerHomeActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        };
-        OrganizerAddEventActivity.this.getOnBackPressedDispatcher().addCallback(this, callback);
+        getOnBackPressedDispatcher()
+                .addCallback(this, callback);
 
-        // Set click listener for the "Cancel" button
-        cancelButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(OrganizerAddEventActivity.this, OrganizerHomeActivity.class);
-                startActivity(intent);
-                finish();
-            }
+        cancelButton.setOnClickListener(v -> {
+            Intent intent =
+                    new Intent(
+                            OrganizerAddEventActivity.this,
+                            OrganizerHomeActivity.class
+                    );
+
+            startActivity(intent);
+            finish();
         });
     }
 
     /**
-     * This method opens the Autocomplete activity and calls addAddress with the selected placeName and placeId
+     * Opens Google Places autocomplete and stores the selected address and
+     * place ID.
      */
     private final ActivityResultLauncher<Intent> startAutocomplete =
             registerForActivityResult(
@@ -247,238 +272,306 @@ public class OrganizerAddEventActivity extends AppCompatActivity implements Time
                     result -> {
                         Intent intent = result.getData();
 
-                        if (intent != null &&
-                                result.getResultCode() ==
-                                        PlaceAutocompleteActivity.RESULT_OK) {
+                        if (intent == null
+                                || result.getResultCode()
+                                != PlaceAutocompleteActivity.RESULT_OK) {
+                            return;
+                        }
 
-                            AutocompletePrediction prediction =
-                                    PlaceAutocomplete.getPredictionFromIntent(intent);
+                        AutocompletePrediction prediction =
+                                PlaceAutocomplete
+                                        .getPredictionFromIntent(intent);
 
-                            String address =
-                                    prediction.getFullText(null).toString();
+                        String address =
+                                prediction
+                                        .getFullText(null)
+                                        .toString();
 
-                            String selectedPlaceId =
-                                    prediction.getPlaceId();
+                        String selectedPlaceId =
+                                prediction.getPlaceId();
 
-                            Log.d(
-                                    "places",
-                                    "Place: " + address +
-                                            " ID: " + selectedPlaceId
+                        addAddress(
+                                address,
+                                selectedPlaceId
+                        );
+                    }
+            );
+
+    /**
+     * Opens the system image picker and stores the selected poster URI.
+     */
+    private final ActivityResultLauncher<PickVisualMediaRequest> pickMedia =
+            registerForActivityResult(
+                    new ActivityResultContracts.PickVisualMedia(),
+                    uri -> {
+                        if (uri != null) {
+                            selectedImage = uri;
+                            eventPosterImageView.setImageURI(
+                                    selectedImage
                             );
-
-                            addAddress(address, selectedPlaceId);
                         }
                     }
             );
 
     /**
-     * This method opens the image picker and stores the imageUri into selected Image as well as sets the eventPosterImageView to the selected image
-     */
-    ActivityResultLauncher<PickVisualMediaRequest> pickMedia =
-            registerForActivityResult(new ActivityResultContracts.PickVisualMedia(), uri -> {
-                // Callback is invoked after the user selects a media item or closes the
-                // photo picker.
-                if (uri != null) {
-                    selectedImage = uri;
-                    eventPosterImageView.setImageURI(selectedImage);
-                }
-            });
-    /*
-    private final ActivityResultLauncher<String> startPickingImage = registerForActivityResult(
-            new ActivityResultContracts.GetContent(),
-            new ActivityResultCallback<Uri>() {
-                @Override
-                public void onActivityResult(Uri uri) {
-                    if (uri != null) {
-                        selectedImage = uri;
-                        eventPosterImageView.setImageURI(selectedImage);
-                    }
-                }
-            }
-    );
-
-     */
-
-    /**
-     * This opens when the TimePickerFragment sets a time, then it saves the time in dateTime and sets the time textview to the new set time
-     *
-     * @param view      the view associated with this listener
-     * @param hourOfDay the hour that was set
-     * @param minute    the minute that was set
+     * Stores the selected event time.
      */
     @Override
-    public void onTimeSet(TimePicker view, int hourOfDay, int minute) {
+    public void onTimeSet(
+            TimePicker view,
+            int hourOfDay,
+            int minute
+    ) {
         timeText = findViewById(R.id.timeText);
-        dateTime.set(Calendar.HOUR_OF_DAY, hourOfDay);
-        dateTime.set(Calendar.MINUTE, minute);
-        dateTime.set(Calendar.SECOND, 0);
-        time = DateFormat.getPatternInstance(DateFormat.HOUR24_MINUTE).format(dateTime.getTime());
-        timeText.setText("Time: " + time);
+
+        dateTime.set(
+                Calendar.HOUR_OF_DAY,
+                hourOfDay
+        );
+
+        dateTime.set(
+                Calendar.MINUTE,
+                minute
+        );
+
+        dateTime.set(
+                Calendar.SECOND,
+                0
+        );
+
+        dateTime.set(
+                Calendar.MILLISECOND,
+                0
+        );
+
+        time =
+                DateFormat
+                        .getPatternInstance(
+                                DateFormat.HOUR24_MINUTE
+                        )
+                        .format(
+                                dateTime.getTime()
+                        );
+
+        timeText.setText(
+                "Time: " + time
+        );
     }
 
     /**
-     * This opens when the DatePickerFragment sets a date, then it saves the date in dateTime and sets the date textview to the new set date
-     *
-     * @param view       the picker associated with the dialog
-     * @param year       the selected year
-     * @param month      the selected month (0-11 for compatibility with
-     *                   {@link Calendar#MONTH})
-     * @param dayOfMonth the selected day of the month (1-31, depending on
-     *                   month)
+     * Stores the selected event date.
      */
     @Override
-    public void onDateSet(DatePicker view, int year, int month, int dayOfMonth) {
+    public void onDateSet(
+            DatePicker view,
+            int year,
+            int month,
+            int dayOfMonth
+    ) {
         dayText = findViewById(R.id.dayText);
-        dateTime.set(Calendar.YEAR, year);
-        dateTime.set(Calendar.MONTH, month);
-        dateTime.set(Calendar.DAY_OF_MONTH, dayOfMonth);
-        day = DateFormat.getDateInstance(DateFormat.MEDIUM).format(dateTime.getTime());
-        dayText.setText("Day: " + day);
+
+        dateTime.set(
+                Calendar.YEAR,
+                year
+        );
+
+        dateTime.set(
+                Calendar.MONTH,
+                month
+        );
+
+        dateTime.set(
+                Calendar.DAY_OF_MONTH,
+                dayOfMonth
+        );
+
+        day =
+                DateFormat
+                        .getDateInstance(
+                                DateFormat.MEDIUM
+                        )
+                        .format(
+                                dateTime.getTime()
+                        );
+
+        dayText.setText(
+                "Day: " + day
+        );
     }
 
     /**
-     * This method adds an String address to the corresponding textview and also saves it to location and placeId
-     *
-     * @param address         This is the String given by the organizer through a textview
-     * @param selectedPlaceId This is the String of the placeId given by google places
+     * Stores the selected event address.
      */
-    public void addAddress(String address, String selectedPlaceId) {
-        addressText.setText("Address: " + address);
+    public void addAddress(
+            String address,
+            String selectedPlaceId
+    ) {
+        addressText.setText(
+                "Address: " + address
+        );
+
         location = address;
         placeId = selectedPlaceId;
     }
 
     /**
-     * This method adds an Integer limit to the corresponding textview and also saves it to attendeeLimit
-     *
-     * @param limit This is the Integer given by the organizer through a textview
+     * Stores the event attendee limit.
      */
     @Override
     public void addLimit(Integer limit) {
-        limitText.setText("Limit: " + limit.toString());
         attendeeLimit = limit;
+
+        limitText.setText(
+                "Limit: " + limit
+        );
     }
 
     /**
-     * This method adds an String description to the corresponding textview and also saves it to description
-     *
-     * @param description This is the String given by the organizer through a textview
+     * Stores the event description.
      */
     @Override
     public void addDescription(String description) {
-        descriptionText.setText("Description: " + description);
         this.description = description;
+
+        descriptionText.setText(
+                "Description: " + description
+        );
     }
 
     /**
-     * This method adds an event on to the firebase
+     * Creates the unpublished draft event through EventRepository.
      *
-     * @param event This is the event given by the on click listener for the create button
+     * After Firestore creates the event, the poster is uploaded separately
+     * through EventMediaRepository.
      */
     public void addEvent(Event event) {
-        HashMap<String, Object> data = new HashMap<>();
-        data.put("Location", event.getLocation());
-        data.put("PlaceID", event.getPlaceId());
-        data.put("DateTime", event.getDateTime().getTime());
-        if (event.getAttendeeLimit() != null) {
-            data.put("AttendeeLimit", event.getAttendeeLimit());
-        } else {
-            data.put("AttendeeLimit", null);
-        }
-        data.put("EventName", event.getEventName());
-        data.put("Description", event.getDescription());
-        data.put("GeoLocOn", event.getGeoLocOn());
-        data.put("OrganizerID", event.getOrganizerId());
-        data.put("EventPoster", tempEventPoster);
-        data.put("Status", EventRepository.STATUS_DRAFT);
+        createEventButton.setEnabled(false);
 
-        eventRef.add(data).addOnSuccessListener(new OnSuccessListener<DocumentReference>() {
-            /**
-             * This opens when the data is successfully added on the firebase, this saves the eventId of the newly created event from firebase, then adds it into a new field on the firebase as well as passing the eventId to the method getDownloadUrl()
-             * @param documentReference
-             * This is a reference to the newly added event on the firebase
-             */
-            @Override
-            public void onSuccess(DocumentReference documentReference) {
-                eventId = documentReference.getId();
-                documentReference.update("EventID", eventId).addOnSuccessListener(new OnSuccessListener<Void>() {
-                    /**
-                     * Waits for the update to finish then calling getDownloadUrl()
-                     * @param unused
-                     * Unused parameter
-                     */
-                    @Override
-                    public void onSuccess(Void unused) {
-                        event.setEventID(eventId);
-                        getDownloadUrl(event, documentReference);
-                    }
+        eventRepository
+                .createDraftEvent(event)
+                .addOnSuccessListener(createdEventId -> {
+                    eventId = createdEventId;
+                    event.setEventID(createdEventId);
+
+                    uploadEventPoster(event);
+                })
+                .addOnFailureListener(error -> {
+                    createEventButton.setEnabled(true);
+
+                    Log.e(
+                            "Firestore",
+                            "Failed to create draft event",
+                            error
+                    );
+
+                    Toast.makeText(
+                            OrganizerAddEventActivity.this,
+                            "Failed to create event",
+                            Toast.LENGTH_SHORT
+                    ).show();
                 });
-            }
-        });
     }
 
     /**
-     * This method gets called by addEvent after the event has been added to the firebase and the eventId is gathered, it is then used to get the download url for the eventPoster with the format of (eventId.png) and adds the download url to the firebase, after all that is complete it then switches activities by passing on the eventId to the qrCode screen
-     *
-     * @param event             This is the event passed by the addEvent method
-     * @param documentReference This is the documentReference to event on the firebase
+     * Uploads the selected poster and stores its download URL on the draft
+     * event document.
      */
-    public void getDownloadUrl(Event event, DocumentReference documentReference) {
+    private void uploadEventPoster(Event event) {
         eventMediaRepository
                 .uploadEventPoster(
                         event.getEventID(),
                         event.getEventPoster()
                 )
-                .addOnSuccessListener(downloadUrl -> {
+                .onSuccessTask(downloadUrl -> {
                     event.setEventPoster(downloadUrl);
 
-                    documentReference
-                            .update("EventPoster", downloadUrl)
-                            .addOnSuccessListener(unused ->
-                                    switchActivities(
-                                            eventId,
-                                            selectedImage
-                                    )
+                    return eventRepository
+                            .updateEventPoster(
+                                    event.getEventID(),
+                                    downloadUrl
                             );
                 })
-                .addOnFailureListener(error ->
-                        Toast.makeText(
-                                OrganizerAddEventActivity.this,
-                                "Failed to upload event poster",
-                                Toast.LENGTH_SHORT
-                        ).show()
-                );
+                .addOnSuccessListener(unused ->
+                        switchActivities(
+                                event.getEventID(),
+                                selectedImage
+                        )
+                )
+                .addOnFailureListener(error -> {
+                    createEventButton.setEnabled(true);
+
+                    Log.e(
+                            "EventMedia",
+                            "Failed to upload or save event poster",
+                            error
+                    );
+
+                    Toast.makeText(
+                            OrganizerAddEventActivity.this,
+                            "Failed to save event poster",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                });
     }
 
     /**
-     * This method switches activity to the next one which is OrganizerNewOrReuseQR and passes the eventId through intent
-     *
-     * @param eventId This is the event id given by a randomly generated firestore id
+     * Opens the QR selection screen after draft creation is complete.
      */
-    public void switchActivities(String eventId, Uri selectedImage) {
-        SubscribeOrganizer();
-        getApplicationContext().grantUriPermission(getPackageName(), selectedImage, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        Intent intent = new Intent(OrganizerAddEventActivity.this, OrganizerNewOrReuseQR.class).setData(selectedImage).setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        intent.putExtra("EventId", eventId);
+    public void switchActivities(
+            String eventId,
+            Uri selectedImage
+    ) {
+        subscribeOrganizer();
+
+        Intent intent =
+                new Intent(
+                        OrganizerAddEventActivity.this,
+                        OrganizerNewOrReuseQR.class
+                )
+                        .setData(selectedImage)
+                        .setFlags(
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        );
+
+        intent.putExtra(
+                "EventId",
+                eventId
+        );
+
         startActivity(intent);
         finish();
     }
 
-    public void SubscribeOrganizer() {
-        String topic = eventId + "_organizer";
-        FirebaseMessaging.getInstance().subscribeToTopic(topic).addOnCompleteListener(new OnCompleteListener<Void>() {
-            @Override
-            public void onComplete(@NonNull Task<Void> task) {
-                if (task.isSuccessful()) {
-                    // Subscription successful
-                } else {
-                    // Subscription failed
-                    Exception e = task.getException();
-                    if (e != null) {
-                        Log.e("OrganizerSubscribe", "Failed to subscribe to topic", e);
-                    }
-                }
-            }
-        });
+    /**
+     * Subscribes this organizer device to notifications for the event.
+     */
+    public void subscribeOrganizer() {
+        String topic =
+                eventId + "_organizer";
+
+        FirebaseMessaging
+                .getInstance()
+                .subscribeToTopic(topic)
+                .addOnCompleteListener(
+                        new OnCompleteListener<Void>() {
+                            @Override
+                            public void onComplete(
+                                    @NonNull Task<Void> task
+                            ) {
+                                if (!task.isSuccessful()) {
+                                    Exception error =
+                                            task.getException();
+
+                                    if (error != null) {
+                                        Log.e(
+                                                "OrganizerSubscribe",
+                                                "Failed to subscribe to topic",
+                                                error
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                );
     }
 }

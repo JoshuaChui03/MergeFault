@@ -109,6 +109,64 @@ public class EventRepository {
     }
 
     /**
+     * Creates an unpublished draft event using a generated Firestore ID.
+     * The poster URL is filled in separately after the image upload completes.
+     *
+     * @param event event data entered by the organizer
+     * @return a Task containing the generated event ID
+     */
+    public Task<String> createDraftEvent(Event event) {
+        DocumentReference eventRef = eventsRef.document();
+        String eventId = eventRef.getId();
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("Location", event.getLocation());
+        data.put("PlaceID", event.getPlaceId());
+        data.put("DateTime", event.getDateTime().getTime());
+        data.put("AttendeeLimit", event.getAttendeeLimit());
+        data.put("EventName", event.getEventName());
+        data.put("Description", event.getDescription());
+        data.put("GeoLocOn", event.getGeoLocOn());
+        data.put("OrganizerID", event.getOrganizerId());
+        data.put("EventPoster", null);
+        data.put("EventID", eventId);
+        data.put("Status", STATUS_DRAFT);
+
+        return eventRef
+                .set(data)
+                .continueWith(task -> {
+                    if (!task.isSuccessful()) {
+                        Exception error = task.getException();
+
+                        if (error != null) {
+                            throw error;
+                        }
+
+                        throw new IllegalStateException(
+                                "Failed to create draft event"
+                        );
+                    }
+
+                    return eventId;
+                });
+    }
+
+    /**
+     * Stores the Firebase Storage download URL for an event poster.
+     */
+    public Task<Void> updateEventPoster(
+            String eventId,
+            Uri eventPosterUrl
+    ) {
+        return eventsRef
+                .document(eventId)
+                .update(
+                        "EventPoster",
+                        eventPosterUrl.toString()
+                );
+    }
+
+    /**
      * Replaces a draft event with a published event that reuses an existing QR
      * code ID. The replacement write and draft deletion are committed atomically.
      *
@@ -140,7 +198,7 @@ public class EventRepository {
                     }
 
                     Map<String, Object> data = new HashMap<>();
-                    data.put("EventPoster", eventPosterUrl);
+                    data.put("EventPoster", eventPosterUrl.toString());
                     data.put("Location", document.get("Location"));
                     data.put("PlaceID", document.get("PlaceID"));
                     data.put("DateTime", document.get("DateTime"));
