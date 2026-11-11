@@ -14,13 +14,12 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
-import com.google.android.gms.tasks.Task;
-import com.google.firebase.firestore.*;
-import com.google.firebase.messaging.FirebaseMessaging;
+
 import com.example.mergefault.data.EventRepository;
+import com.google.android.gms.tasks.Task;
+import com.google.firebase.messaging.FirebaseMessaging;
 import com.squareup.picasso.Picasso;
 
-import java.util.Objects;
 
 
 /**
@@ -28,8 +27,6 @@ import java.util.Objects;
  */
 public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
     private String eventId;
-    private FirebaseFirestore db;
-    private CollectionReference eventRef;
     private EventRepository eventRepository;
     private TextView location;
     private TextView description;
@@ -64,33 +61,47 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
         // Get shared preferences from device
         sharedPreferences = getSharedPreferences("UserProfile", Context.MODE_PRIVATE);
 
-        // Receive eventId and parentActivity from the previous activity
-        db = FirebaseFirestore.getInstance();
-        eventRef = db.collection("events");
         eventRepository = new EventRepository();
 
-        // Set up snapshot listener to listen to changes in the event collection on firestore
-        eventRef.addSnapshotListener(new EventListener<QuerySnapshot>() {
-            @Override
-            public void onEvent(@Nullable QuerySnapshot value, @Nullable FirebaseFirestoreException error) {
-                if (error != null) {
-                    Log.e("Firestore", error.toString());
-                    return;
-                }
-                if (value != null) {
-                    for (QueryDocumentSnapshot doc : value) {
-                        if (Objects.equals(doc.getString("EventID"), eventId)) {
-                            location.setText(doc.getString("Location"));
-                            description.setText(doc.getString("Description"));
-                            time.setText(doc.getDate("DateTime").toString());
-                            if (doc.getString("EventPoster") != null) {
-                                Picasso.get().load(doc.getString("EventPoster")).into(eventPosterImageView);
-                            }
-                        }
+        // Load only the selected event through the repository.
+        eventRepository
+                .getEvent(eventId)
+                .addOnSuccessListener(event -> {
+                    if (event == null) {
+                        Toast.makeText(
+                                AttendeeViewEventDetailsActivity.this,
+                                "Event could not be found",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                        return;
                     }
-                }
-            }
-        });
+
+                    location.setText(event.getLocation());
+                    description.setText(event.getDescription());
+
+                    if (event.getDateTime() != null) {
+                        time.setText(event.getDateTime().getTime().toString());
+                    }
+
+                    if (event.getEventPoster() != null) {
+                        Picasso.get()
+                                .load(event.getEventPoster())
+                                .into(eventPosterImageView);
+                    }
+                })
+                .addOnFailureListener(error -> {
+                    Log.e(
+                            "Firestore",
+                            "Failed to load event details",
+                            error
+                    );
+
+                    Toast.makeText(
+                            AttendeeViewEventDetailsActivity.this,
+                            "Failed to load event",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                });
 
         // Set click listener for the notification icon
         notificationButton.setOnClickListener(new View.OnClickListener() {
