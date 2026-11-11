@@ -1,27 +1,19 @@
 package com.example.mergefault;
 
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.Task;
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FirebaseFirestore;
 import com.example.mergefault.data.EventRepository;
 import com.squareup.picasso.Picasso;
 
-import java.util.Calendar;
-import java.util.Date;
 
 /**
  * This activity shows the selected event with more options to be done to this event
@@ -37,8 +29,6 @@ public class OrganizerEventOptions extends AppCompatActivity {
     private Button mapButton;
     private Button removeButton;
     private Button shareButton;
-    private FirebaseFirestore db;
-    private CollectionReference eventRef;
     private Event event;
     private String organizerId;
     private ImageView eventPosterImageView;
@@ -65,28 +55,46 @@ public class OrganizerEventOptions extends AppCompatActivity {
         eventId = receiverIntent.getStringExtra("EventId");
         organizerId = receiverIntent.getStringExtra("OrganizerID");
 
-        // Get instance and reference to the firebase firestore
-        db = FirebaseFirestore.getInstance();
-        eventRef = db.collection("events");
-
-        // Shared event data operations
         eventRepository = new EventRepository();
 
-        // Getting the selected event's details from firestore
-        eventRef.document(eventId).get().addOnCompleteListener(new OnCompleteListener<DocumentSnapshot>() {
-            @Override
-            public void onComplete(@NonNull Task<DocumentSnapshot> task) {
-                if (task.isSuccessful()) {
-                    DocumentSnapshot doc = task.getResult();
-                    if (doc.exists()){
-                        // Gets event details using the document snapshot
-                        event = getEventFromDoc(doc);
-                        // Using Picasso to load uri onto image view
-                        Picasso.get().load(event.getEventPoster()).into(eventPosterImageView);
+        // The map needs event details, so keep it disabled until loading finishes.
+        mapButton.setEnabled(false);
+
+        eventRepository
+                .getEvent(eventId)
+                .addOnSuccessListener(loadedEvent -> {
+                    if (loadedEvent == null) {
+                        Toast.makeText(
+                                OrganizerEventOptions.this,
+                                "Event could not be found",
+                                Toast.LENGTH_SHORT
+                        ).show();
+                        return;
                     }
-                }
-            }
-        });
+
+                    event = loadedEvent;
+
+                    if (event.getEventPoster() != null) {
+                        Picasso.get()
+                                .load(event.getEventPoster())
+                                .into(eventPosterImageView);
+                    }
+
+                    mapButton.setEnabled(true);
+                })
+                .addOnFailureListener(error -> {
+                    Log.e(
+                            "Firestore",
+                            "Failed to load event options",
+                            error
+                    );
+
+                    Toast.makeText(
+                            OrganizerEventOptions.this,
+                            "Failed to load event",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                });
 
         // Set click listener for the notification icon
         notificationButton.setOnClickListener(new View.OnClickListener() {
@@ -171,6 +179,8 @@ public class OrganizerEventOptions extends AppCompatActivity {
         removeButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                removeButton.setEnabled(false);
+
                 eventRepository.deleteEvent(eventId)
                         .addOnSuccessListener(unused -> {
                             Toast.makeText(
@@ -187,13 +197,21 @@ public class OrganizerEventOptions extends AppCompatActivity {
                             startActivity(intent);
                             finish();
                         })
-                        .addOnFailureListener(error ->
-                                Toast.makeText(
-                                        getApplicationContext(),
-                                        "Failed to delete event",
-                                        Toast.LENGTH_SHORT
-                                ).show()
-                        );
+                        .addOnFailureListener(error -> {
+                            removeButton.setEnabled(true);
+
+                            Log.e(
+                                    "Firestore",
+                                    "Failed to delete event",
+                                    error
+                            );
+
+                            Toast.makeText(
+                                    getApplicationContext(),
+                                    "Failed to delete event",
+                                    Toast.LENGTH_SHORT
+                            ).show();
+                        });
             }
         });
 
@@ -231,40 +249,6 @@ public class OrganizerEventOptions extends AppCompatActivity {
             }
         };
         OrganizerEventOptions.this.getOnBackPressedDispatcher().addCallback(this, callback);
-    }
-
-    /**
-     * This method takes a document snapshot and creates and returns a new event from data gathered in firebase
-     * @param doc This is the document snapshot of the event from firestore
-     * @return Returns an event that is created from firebase data
-     */
-    private Event getEventFromDoc (DocumentSnapshot doc) {
-        Event event = new Event();
-        event.setEventName(doc.getString("EventName"));
-        event.setOrganizerId(doc.getString("OrganizerID"));
-        event.setLocation(doc.getString("Location"));
-        event.setPlaceId(doc.getString("PlaceID"));
-        Date dateTime = doc.getDate("DateTime");
-        Long attendeeLimit = doc.getLong("AttendeeLimit");
-        if (attendeeLimit != null) {
-            event.setAttendeeLimit(attendeeLimit.intValue());
-        } else {
-            event.setAttendeeLimit(null);
-        }
-        if (doc.getString("EventPoster") != null) {
-            event.setEventPoster(Uri.parse(doc.getString("EventPoster")));
-        } else {
-            event.setEventPoster(null);
-        }
-        event.setDescription(doc.getString("Description"));
-        event.setGeoLocOn(doc.getBoolean("GeoLocOn"));
-        event.setEventID(doc.getId());
-
-        Calendar date = Calendar.getInstance();
-        date.setTime(dateTime);
-        event.setDateTime(date);
-
-        return event;
     }
 
 }
