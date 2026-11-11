@@ -71,11 +71,13 @@ public class AttendeeRepository {
     private final FirebaseFirestore db;
     private final CollectionReference attendeesRef;
     private final FirebaseStorage storage;
+    private final AuthRepository authRepository;
 
     public AttendeeRepository() {
         db = FirebaseFirestore.getInstance();
         attendeesRef = db.collection("attendees");
         storage = FirebaseStorage.getInstance();
+        authRepository = new AuthRepository();
     }
 
 
@@ -175,17 +177,22 @@ public class AttendeeRepository {
             boolean notifChecked,
             String profileImageUrl
     ) {
-        HashMap<String, Object> data = new HashMap<>();
-        data.put("AttendeeProfile", profileImageUrl);
-        data.put("AttendeeName", name);
-        data.put("AttendeePhoneNumber", phoneNumber);
-        data.put("AttendeeEmail", email);
-        data.put("geoLocChecked", geoLocChecked);
-        data.put("notifChecked", notifChecked);
+        return authRepository
+                .getOrCreateUserId()
+                .onSuccessTask(ownerUid -> {
+                    HashMap<String, Object> data = new HashMap<>();
+                    data.put("AttendeeProfile", profileImageUrl);
+                    data.put("AttendeeName", name);
+                    data.put("AttendeePhoneNumber", phoneNumber);
+                    data.put("AttendeeEmail", email);
+                    data.put("geoLocChecked", geoLocChecked);
+                    data.put("notifChecked", notifChecked);
+                    data.put("OwnerUid", ownerUid);
 
-        return attendeesRef
-                .document(attendeeId)
-                .set(data, SetOptions.merge());
+                    return attendeesRef
+                            .document(attendeeId)
+                            .set(data, SetOptions.merge());
+                });
     }
 
     /**

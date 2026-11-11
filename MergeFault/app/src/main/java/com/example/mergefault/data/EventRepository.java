@@ -44,12 +44,14 @@ public class EventRepository {
     private final CollectionReference eventsRef;
     private final CollectionReference attendeesRef;
     private final FirebaseStorage storage;
+    private final AuthRepository authRepository;
 
     public EventRepository() {
         db = FirebaseFirestore.getInstance();
         eventsRef = db.collection("events");
         attendeesRef = db.collection("attendees");
         storage = FirebaseStorage.getInstance();
+        authRepository = new AuthRepository();
     }
 
     /**
@@ -135,35 +137,40 @@ public class EventRepository {
         DocumentReference eventRef = eventsRef.document();
         String eventId = eventRef.getId();
 
-        Map<String, Object> data = new HashMap<>();
-        data.put("Location", event.getLocation());
-        data.put("PlaceID", event.getPlaceId());
-        data.put("DateTime", event.getDateTime().getTime());
-        data.put("AttendeeLimit", event.getAttendeeLimit());
-        data.put("EventName", event.getEventName());
-        data.put("Description", event.getDescription());
-        data.put("GeoLocOn", event.getGeoLocOn());
-        data.put("OrganizerID", event.getOrganizerId());
-        data.put("EventPoster", null);
-        data.put("EventID", eventId);
-        data.put("Status", STATUS_DRAFT);
+        return authRepository
+                .getOrCreateUserId()
+                .onSuccessTask(ownerUid -> {
+                    Map<String, Object> data = new HashMap<>();
+                    data.put("Location", event.getLocation());
+                    data.put("PlaceID", event.getPlaceId());
+                    data.put("DateTime", event.getDateTime().getTime());
+                    data.put("AttendeeLimit", event.getAttendeeLimit());
+                    data.put("EventName", event.getEventName());
+                    data.put("Description", event.getDescription());
+                    data.put("GeoLocOn", event.getGeoLocOn());
+                    data.put("OrganizerID", event.getOrganizerId());
+                    data.put("OwnerUid", ownerUid);
+                    data.put("EventPoster", null);
+                    data.put("EventID", eventId);
+                    data.put("Status", STATUS_DRAFT);
 
-        return eventRef
-                .set(data)
-                .continueWith(task -> {
-                    if (!task.isSuccessful()) {
-                        Exception error = task.getException();
+                    return eventRef
+                            .set(data)
+                            .continueWith(task -> {
+                                if (!task.isSuccessful()) {
+                                    Exception error = task.getException();
 
-                        if (error != null) {
-                            throw error;
-                        }
+                                    if (error != null) {
+                                        throw error;
+                                    }
 
-                        throw new IllegalStateException(
-                                "Failed to create draft event"
-                        );
-                    }
+                                    throw new IllegalStateException(
+                                            "Failed to create draft event"
+                                    );
+                                }
 
-                    return eventId;
+                                return eventId;
+                            });
                 });
     }
 
@@ -285,6 +292,7 @@ public class EventRepository {
                     data.put("Description", document.get("Description"));
                     data.put("GeoLocOn", document.get("GeoLocOn"));
                     data.put("OrganizerID", document.get("OrganizerID"));
+                    data.put("OwnerUid", document.get("OwnerUid"));
                     data.put("EventID", reusedEventId);
                     data.put("Status", STATUS_PUBLISHED);
 
@@ -437,31 +445,37 @@ public class EventRepository {
                         .collection("attendees")
                         .document(attendeeId);
 
-        return db.runTransaction(transaction -> {
-            DocumentSnapshot signupDocument =
-                    transaction.get(eventAttendeeRef);
+        return authRepository
+                .getOrCreateUserId()
+                .onSuccessTask(ownerUid ->
+                        db.runTransaction(transaction -> {
+                            DocumentSnapshot signupDocument =
+                                    transaction.get(eventAttendeeRef);
 
-            if (signupDocument.exists()) {
-                return SignUpResult.ALREADY_SIGNED_UP;
-            }
+                            if (signupDocument.exists()) {
+                                return SignUpResult.ALREADY_SIGNED_UP;
+                            }
 
-            Map<String, Object> eventAttendeeData = new HashMap<>();
-            eventAttendeeData.put("CheckedIn", false);
-            eventAttendeeData.put("CheckedInCount", 0);
+                            Map<String, Object> eventAttendeeData =
+                                    new HashMap<>();
+                            eventAttendeeData.put("CheckedIn", false);
+                            eventAttendeeData.put("CheckedInCount", 0);
+                            eventAttendeeData.put("OwnerUid", ownerUid);
 
-            transaction.set(
-                    eventAttendeeRef,
-                    eventAttendeeData
-            );
+                            transaction.set(
+                                    eventAttendeeRef,
+                                    eventAttendeeData
+                            );
 
-            transaction.update(
-                    attendeeRef,
-                    "signedInEvents",
-                    FieldValue.arrayUnion(eventId)
-            );
+                            transaction.update(
+                                    attendeeRef,
+                                    "signedInEvents",
+                                    FieldValue.arrayUnion(eventId)
+                            );
 
-            return SignUpResult.SIGNED_UP;
-        });
+                            return SignUpResult.SIGNED_UP;
+                        })
+                );
     }
 
     /**
@@ -560,13 +574,18 @@ public class EventRepository {
             String eventId,
             String message
     ) {
-        Map<String, Object> data = new HashMap<>();
-        data.put("message", message);
+        return authRepository
+                .getOrCreateUserId()
+                .onSuccessTask(ownerUid -> {
+                    Map<String, Object> data = new HashMap<>();
+                    data.put("message", message);
+                    data.put("OwnerUid", ownerUid);
 
-        return eventsRef
-                .document(eventId)
-                .collection("notificationRequests")
-                .add(data);
+                    return eventsRef
+                            .document(eventId)
+                            .collection("notificationRequests")
+                            .add(data);
+                });
     }
 
     /**
