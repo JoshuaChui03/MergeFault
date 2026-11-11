@@ -6,14 +6,10 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
-import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageReference;
 
 import java.util.ArrayList;
 
@@ -25,22 +21,7 @@ public class QRArrayAdapter extends ArrayAdapter<String>{
      * The list of event IDs.
      */
     private ArrayList<String> eventIds;
-    /**
-     * The context in which the adapter is used.
-     */
-    private Context context;
-    /**
-     * FirebaseStorage instance for accessing Firebase storage.
-     */
-    private FirebaseStorage firebaseStorage;
-    /**
-     * Reference to the QR code for event check-in.
-     */
-    private StorageReference eventCheckInQRRef;
-    /**
-     * Reference to the QR code for event promotion.
-     */
-    private StorageReference eventPromotionQRRef;
+
     /**
      * Constructs a new QRArrayAdapter.
      *
@@ -49,7 +30,6 @@ public class QRArrayAdapter extends ArrayAdapter<String>{
      */
     public QRArrayAdapter(Context context, ArrayList<String> eventIds){
         super (context, 0, eventIds);
-        this.context = context;
         this.eventIds = eventIds;
     }
 
@@ -85,8 +65,6 @@ public class QRArrayAdapter extends ArrayAdapter<String>{
         String eventId = getItem(position);
         Log.d("eventId", "eventId: " + eventId);
 
-        ImageView checkInQRs = view.findViewById(R.id.qrCheckInView);
-        ImageView promotionQRs = view.findViewById(R.id.qrPromotionView);
         TextView eventNameTextView = view.findViewById(R.id.eventIdView);
 
         eventNameTextView.setText(eventId);
