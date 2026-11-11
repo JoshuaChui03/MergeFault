@@ -494,6 +494,49 @@ public class AttendeeRepository {
         };
     }
 
+    /**
+     * Loads stored check-in locations for all attendees signed up to an event.
+     *
+     * @param eventId Firestore document ID of the event
+     * @return a Task containing non-empty stored check-in location strings
+     */
+    public Task<List<String>> getEventCheckInLocations(String eventId) {
+        return db
+                .collection("events")
+                .document(eventId)
+                .collection("attendees")
+                .get()
+                .continueWith(task -> {
+                    if (!task.isSuccessful()) {
+                        Exception error = task.getException();
+
+                        if (error != null) {
+                            throw error;
+                        }
+
+                        throw new IllegalStateException(
+                                "Failed to load attendee check-in locations"
+                        );
+                    }
+
+                    List<String> locations = new ArrayList<>();
+
+                    if (task.getResult() != null) {
+                        for (DocumentSnapshot document
+                                : task.getResult().getDocuments()) {
+                            String location =
+                                    document.getString("CheckInLocation");
+
+                            if (location != null && !location.trim().isEmpty()) {
+                                locations.add(location);
+                            }
+                        }
+                    }
+
+                    return locations;
+                });
+    }
+
     private static class EventAttendeeState {
         private final int checkInCount;
         private final Boolean checkedIn;

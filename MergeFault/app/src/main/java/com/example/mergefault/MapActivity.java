@@ -7,120 +7,159 @@ import android.os.Bundle;
 import android.util.Log;
 
 import androidx.activity.OnBackPressedCallback;
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.mergefault.data.AttendeeRepository;
 import com.google.android.gms.maps.CameraUpdateFactory;
 import com.google.android.gms.maps.GoogleMap;
-import com.google.android.gms.maps.MapFragment;
 import com.google.android.gms.maps.OnMapReadyCallback;
 import com.google.android.gms.maps.SupportMapFragment;
 import com.google.android.gms.maps.model.BitmapDescriptorFactory;
 import com.google.android.gms.maps.model.LatLng;
 import com.google.android.gms.maps.model.MarkerOptions;
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.OnSuccessListener;
-import com.google.android.gms.tasks.Task;
 import com.google.android.libraries.places.api.Places;
 import com.google.android.libraries.places.api.model.Place;
 import com.google.android.libraries.places.api.model.Place.Field;
 import com.google.android.libraries.places.api.net.FetchPlaceRequest;
 import com.google.android.libraries.places.api.net.PlacesClient;
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.QueryDocumentSnapshot;
-import com.google.firebase.firestore.QuerySnapshot;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 /**
- * Activity to display a map with location markers.
+ * Activity to display an event location and attendee check-in locations on a map.
  */
 public class MapActivity extends AppCompatActivity implements OnMapReadyCallback {
 
     private String placeId;
     private String eventId;
     private String organizerId;
-    private FirebaseFirestore db;
-    private CollectionReference eventRef;
-    private LatLng checkedInLatLng;
     private GoogleMap googleMap;
     private PlacesClient placesClient;
+    private AttendeeRepository attendeeRepository;
+    private final List<LatLng> checkedInLocations = new ArrayList<>();
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_map);
 
-        db = FirebaseFirestore.getInstance();
-        eventRef = db.collection("events");
-
+        attendeeRepository = new AttendeeRepository();
         placesClient = Places.createClient(this);
 
         Intent intent = getIntent();
         placeId = intent.getStringExtra("placeID");
         eventId = intent.getStringExtra("EventId");
         organizerId = intent.getStringExtra("OrganizerID");
-        String eventPosterUri = intent.getStringExtra("eventPosterUri");
 
-        SupportMapFragment mapFragment = (SupportMapFragment) getSupportFragmentManager().findFragmentById(R.id.map);
+        SupportMapFragment mapFragment =
+                (SupportMapFragment) getSupportFragmentManager()
+                        .findFragmentById(R.id.map);
+
         if (mapFragment == null) {
             Log.e("MapActivity", "SupportMapFragment is null");
         } else {
-            Log.d("MapActivity", "SupportMapFragment found");
+            mapFragment.getMapAsync(this);
         }
 
-        mapFragment.getMapAsync(this);
+        loadCheckedInLocations();
 
-        eventRef.document(eventId).collection("attendees").get().addOnCompleteListener(new OnCompleteListener<QuerySnapshot>() {
-            @Override
-            public void onComplete(@NonNull Task<QuerySnapshot> task) {
-                if (task.isSuccessful()) {
-                    for (QueryDocumentSnapshot document : task.getResult()) {
-                        eventRef.document(eventId).collection("attendees").document(document.getId()).get().addOnSuccessListener(new OnSuccessListener<DocumentSnapshot>() {
-                            @Override
-                            public void onSuccess(DocumentSnapshot documentSnapshot) {
-                                if (documentSnapshot.get("CheckInLocation") != null) {
-                                    String checkedInLocation = documentSnapshot.getString("CheckInLocation");
-                                    if (checkedInLocation != null) {
-                                        String[] latlng = checkedInLocation.split(",");
-
-                                        if (latlng.length == 2) {
-                                            try {
-                                                String[] latval = latlng[0].split(":");
-                                                String[] longval = latlng[1].split(":");
-                                                double latitude = Double.parseDouble(latval[1].trim());
-                                                double longitude = Double.parseDouble(longval[1].trim());
-                                                checkedInLatLng = new LatLng(latitude, longitude);
-                                                addCheckedInMarkerToMap(checkedInLatLng, googleMap);
-                                            } catch (NumberFormatException e) {
-                                                Log.e("MapActivity", "Error parsing latitude and longitude: " + e.getMessage());
-                                            }
-                                        } else {
-                                            Log.e("MapActivity", "Invalid checked-in location format");
-                                        }
-                                    }
-                                }
-                            }
-                        });
+        OnBackPressedCallback onBackPressedCallback =
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        Intent backIntent = new Intent(
+                                MapActivity.this,
+                                OrganizerEventOptions.class
+                        );
+                        backIntent.putExtra("EventId", eventId);
+                        backIntent.putExtra("OrganizerID", organizerId);
+                        startActivity(backIntent);
+                        finish();
                     }
-                }
-            }
-        });
-        OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                Intent intent = new Intent(MapActivity.this, OrganizerEventOptions.class);
-                intent.putExtra("EventId", eventId);
-                intent.putExtra("OrganizerID", organizerId);
-                startActivity(intent);
-                finish();
-            }
-        };
-        MapActivity.this.getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
+                };
+
+        getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
+    }
+
+    /**
+     * Loads attendee check-in locations through the attendee repository.
+     */
+    private void loadCheckedInLocations() {
+        attendeeRepository
+                .getEventCheckInLocations(eventId)
+                .addOnSuccessListener(locations -> {
+                    checkedInLocations.clear();
+
+                    for (String location : locations) {
+                        LatLng latLng = parseCheckInLocation(location);
+
+                        if (latLng != null) {
+                            checkedInLocations.add(latLng);
+                        }
+                    }
+
+                    addCheckedInMarkersToMap();
+                })
+                .addOnFailureListener(error ->
+                        Log.e(
+                                "MapActivity",
+                                "Failed to load attendee check-in locations",
+                                error
+                        )
+                );
+    }
+
+    /**
+     * Converts the stored "Latitude: x, Longitude: y" value into a LatLng.
+     */
+    private LatLng parseCheckInLocation(String checkedInLocation) {
+        if (checkedInLocation == null) {
+            return null;
+        }
+
+        String[] latLngParts = checkedInLocation.split(",");
+
+        if (latLngParts.length != 2) {
+            Log.e("MapActivity", "Invalid checked-in location format");
+            return null;
+        }
+
+        String[] latitudeParts = latLngParts[0].split(":", 2);
+        String[] longitudeParts = latLngParts[1].split(":", 2);
+
+        if (latitudeParts.length != 2 || longitudeParts.length != 2) {
+            Log.e("MapActivity", "Invalid checked-in location format");
+            return null;
+        }
+
+        try {
+            double latitude = Double.parseDouble(latitudeParts[1].trim());
+            double longitude = Double.parseDouble(longitudeParts[1].trim());
+            return new LatLng(latitude, longitude);
+        } catch (NumberFormatException error) {
+            Log.e(
+                    "MapActivity",
+                    "Error parsing latitude and longitude",
+                    error
+            );
+            return null;
+        }
+    }
+
+    /**
+     * Adds every loaded attendee check-in marker once the map is available.
+     */
+    private void addCheckedInMarkersToMap() {
+        if (googleMap == null) {
+            return;
+        }
+
+        for (LatLng checkedInLocation : checkedInLocations) {
+            addCheckedInMarkerToMap(checkedInLocation, googleMap);
+        }
     }
 
     /**
@@ -131,72 +170,87 @@ public class MapActivity extends AppCompatActivity implements OnMapReadyCallback
     @Override
     public void onMapReady(GoogleMap googleMap) {
         this.googleMap = googleMap;
+        addCheckedInMarkersToMap();
 
-        // Define fields to fetch
         List<Field> placeFields = Arrays.asList(
                 Field.LOCATION,
                 Field.DISPLAY_NAME
         );
 
-        // Construct a request object, passing the place ID and fields array
-        FetchPlaceRequest request = FetchPlaceRequest.newInstance(placeId, placeFields);
+        FetchPlaceRequest request =
+                FetchPlaceRequest.newInstance(placeId, placeFields);
 
-        // Perform the request
-        placesClient.fetchPlace(request).addOnSuccessListener((response) -> {
-            Place place = response.getPlace();
+        placesClient.fetchPlace(request)
+                .addOnSuccessListener(response -> {
+                    Place place = response.getPlace();
+                    LatLng location = place.getLocation();
 
-            // Extract latitude and longitude from the place
-            LatLng location = place.getLocation();
-            if (location != null) {
+                    if (location == null) {
+                        return;
+                    }
 
-                Bitmap originalBitmap = BitmapFactory.decodeResource(getResources(), R.drawable.event_location);
+                    Bitmap originalBitmap = BitmapFactory.decodeResource(
+                            getResources(),
+                            R.drawable.event_location
+                    );
 
-                int width = 150;
-                int height = 150;
+                    Bitmap resizedBitmap = Bitmap.createScaledBitmap(
+                            originalBitmap,
+                            150,
+                            150,
+                            false
+                    );
 
+                    MarkerOptions markerOptions = new MarkerOptions()
+                            .position(location)
+                            .title(place.getDisplayName())
+                            .icon(BitmapDescriptorFactory.fromBitmap(resizedBitmap));
 
-                Bitmap resizedBitmap = Bitmap.createScaledBitmap(originalBitmap, width, height, false);
-
-                // Create a MarkerOptions object and set the resized bitmap as the marker icon
-                MarkerOptions markerOptions = new MarkerOptions()
-                        .position(location)
-                        .title(place.getDisplayName())
-                        .icon(BitmapDescriptorFactory.fromBitmap(resizedBitmap));
-
-
-                googleMap.addMarker(markerOptions);
-                googleMap.moveCamera(CameraUpdateFactory.newLatLngZoom(location, 15f));
-            }
-        }).addOnFailureListener((exception) -> {
-            Log.e("MapActivity", "Place not found: " + exception.getMessage());
-        });
-
+                    googleMap.addMarker(markerOptions);
+                    googleMap.moveCamera(
+                            CameraUpdateFactory.newLatLngZoom(location, 15f)
+                    );
+                })
+                .addOnFailureListener(exception ->
+                        Log.e(
+                                "MapActivity",
+                                "Place not found",
+                                exception
+                        )
+                );
     }
 
-
     /**
-     * Method to add a checked-in marker to the map.
+     * Adds a checked-in attendee marker to the map.
      *
-     * @param checkedInLatLng The LatLng object representing the location of the checked-in user.
-     * @param googleMap       The GoogleMap object representing the map.
+     * @param checkedInLatLng attendee check-in coordinates
+     * @param googleMap map receiving the marker
      */
-    protected void addCheckedInMarkerToMap(LatLng checkedInLatLng, GoogleMap googleMap) {
-        if (googleMap != null && checkedInLatLng != null) {
-            // Create MarkerOptions for the checked-in location
-            Bitmap originalBitmap = BitmapFactory.decodeResource(getResources(), R.drawable.user_location);
-
-            int width = 100;
-            int height = 100;
-
-            Bitmap resizedBitmap = Bitmap.createScaledBitmap(originalBitmap, width, height, false);
-
-            // Create MarkerOptions for the checked-in location with custom marker
-            MarkerOptions checkedInMarkerOptions = new MarkerOptions()
-                    .position(checkedInLatLng)
-                    .title("Checked In Location")
-                    .icon(BitmapDescriptorFactory.fromBitmap(resizedBitmap));
-
-            googleMap.addMarker(checkedInMarkerOptions);
+    protected void addCheckedInMarkerToMap(
+            LatLng checkedInLatLng,
+            GoogleMap googleMap
+    ) {
+        if (googleMap == null || checkedInLatLng == null) {
+            return;
         }
+
+        Bitmap originalBitmap = BitmapFactory.decodeResource(
+                getResources(),
+                R.drawable.user_location
+        );
+
+        Bitmap resizedBitmap = Bitmap.createScaledBitmap(
+                originalBitmap,
+                100,
+                100,
+                false
+        );
+
+        MarkerOptions checkedInMarkerOptions = new MarkerOptions()
+                .position(checkedInLatLng)
+                .title("Checked In Location")
+                .icon(BitmapDescriptorFactory.fromBitmap(resizedBitmap));
+
+        googleMap.addMarker(checkedInMarkerOptions);
     }
 }
