@@ -6,6 +6,8 @@ import android.util.Log;
 import android.view.View;
 import android.widget.Button;
 import androidx.appcompat.app.AppCompatActivity;
+
+import com.example.mergefault.data.AuthRepository;
 import com.google.android.libraries.places.api.Places;
 
 /**
@@ -16,6 +18,7 @@ public class MainActivity extends AppCompatActivity {
     private Button attendeeButton;
     private Button organizerButton;
     private Button adminButton;
+    private AuthRepository authRepository;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -26,6 +29,26 @@ public class MainActivity extends AppCompatActivity {
         attendeeButton = findViewById(R.id.attendeeButton);
         organizerButton = findViewById(R.id.organizerButton);
         adminButton = findViewById(R.id.adminButton);
+
+        // Establish an authenticated Firebase identity for this installation.
+        // Existing organizer/attendee identifiers are migrated in a later step
+        // after authentication has been validated independently.
+        authRepository = new AuthRepository();
+        authRepository
+                .getOrCreateUserId()
+                .addOnSuccessListener(userId ->
+                        Log.d(
+                                "Auth",
+                                "Anonymous Firebase session established"
+                        )
+                )
+                .addOnFailureListener(error ->
+                        Log.e(
+                                "Auth",
+                                "Failed to establish anonymous Firebase session",
+                                error
+                        )
+                );
 
         // Define a variable to hold the Places API key.
         String apiKey = BuildConfig.PLACES_API_KEY;
