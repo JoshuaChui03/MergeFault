@@ -6,114 +6,118 @@ import android.util.Log;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.TextView;
-import androidx.annotation.NonNull;
-import androidx.appcompat.app.AppCompatActivity;
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.Task;
-import com.google.firebase.firestore.DocumentReference;
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FirebaseFirestore;
 
-import java.util.HashMap;
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.example.mergefault.data.EventRepository;
 
 /**
- * Activity class responsible for sending notifications to participants of an event.
- * It retrieves necessary event details and sends a notification to the specified event topic on FCM.
+ * Activity responsible for sending notifications to participants of an event.
+ *
+ * The activity creates a notification request through EventRepository.
+ * A backend Cloud Function then loads the event name and sends the actual
+ * Firebase Cloud Messaging notification.
  */
 public class OrganizerEventNotification extends AppCompatActivity {
-    private FirebaseFirestore db;
-    private String eventName;
+
+    private EventRepository eventRepository;
     private TextView setText;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.organizer_event_notification);
+
         Intent receiverIntent = getIntent();
-        String eventID = receiverIntent.getStringExtra("EventId");
-        String organizerID = receiverIntent.getStringExtra("OrganizerID");
+
+        String eventId =
+                receiverIntent.getStringExtra("EventId");
+
+        String organizerId =
+                receiverIntent.getStringExtra("OrganizerID");
+
+        eventRepository = new EventRepository();
 
         setText = findViewById(R.id.setText);
         setText.setVisibility(View.INVISIBLE);
 
-        db = FirebaseFirestore.getInstance();
-        DocumentReference eventRef = db.collection("events").document(eventID);
+        findViewById(R.id.sendButton)
+                .setOnClickListener(v -> {
+                    EditText msgInput =
+                            findViewById(R.id.eventEditText);
 
-        eventRef.get().addOnCompleteListener(new OnCompleteListener<DocumentSnapshot>() {
-            @Override
-            public void onComplete(@NonNull Task<DocumentSnapshot> task) {
-                if (!task.isSuccessful()) {
-                    Log.d("EventName", "Error getting document: " + task.getException());
-                    return;
-                }
-                DocumentSnapshot doc = task.getResult();
-                if (doc.exists()) {
-                    eventName = doc.getString("EventName");
+                    String message =
+                            msgInput
+                                    .getText()
+                                    .toString()
+                                    .trim();
 
-                } else {
-                    Log.d("EventName", "Document does not exist");
-                }
-            }
-        });
+                    if (message.isEmpty()) {
+                        setText.setVisibility(View.VISIBLE);
+                        setText.setText(
+                                "Please enter all required fields."
+                        );
 
+                        return;
+                    }
 
+                    sendNotification(
+                            message,
+                            eventId,
+                            msgInput
+                    );
+                });
 
-        findViewById(R.id.sendButton).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                EditText msgInput = findViewById(R.id.eventEditText);
-                String message = msgInput.getText().toString().trim();
+        findViewById(R.id.cancelButton)
+                .setOnClickListener(v -> {
+                    Intent intent =
+                            new Intent(
+                                    OrganizerEventNotification.this,
+                                    OrganizerEventOptions.class
+                            );
 
-                boolean valid = false;
-                if (!message.isEmpty()) {
-                    sendNotification(message, eventName, eventID);
-                    msgInput.setText("");
-                    valid = true;
+                    intent.putExtra(
+                            "EventId",
+                            eventId
+                    );
 
-                }
-                if (!valid){
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            setText.setVisibility(View.VISIBLE);
-                            setText.setText("Please enter all required fields.");
-                        }
-                    });
-                }
+                    intent.putExtra(
+                            "OrganizerID",
+                            organizerId
+                    );
 
-
-            }
-        });
-        findViewById(R.id.cancelButton).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(OrganizerEventNotification.this, OrganizerEventOptions.class);
-                intent.putExtra("EventId", eventID);
-                intent.putExtra("OrganizerID", organizerID);
-                startActivity(intent);
-                finish();
-
-            }
-        });
+                    startActivity(intent);
+                    finish();
+                });
     }
 
     /**
-     * Sends a notification to the participants of the event using Firebase Cloud Messaging (FCM).
+     * Creates a notification request under the event.
      *
-     * @param message The message to be sent in the notification.
-     * @param title The title of the notification.
-     * @param eventID The ID of the event, used to specify the topic for FCM.
+     * The backend Cloud Function loads the event name and sends the actual
+     * FCM notification.
+     *
+     * @param message  notification body entered by the organizer
+     * @param eventId  Firestore document ID of the event
+     * @param msgInput message input to clear after the request is created
      */
-    public void sendNotification(String message, String title, String eventID) {
-        HashMap<String, Object> notificationRequest = new HashMap<>();
-        notificationRequest.put("message", message);
-
-        db.collection("events")
-                .document(eventID)
-                .collection("notificationRequests")
-                .add(notificationRequest)
+    public void sendNotification(
+            String message,
+            String eventId,
+            EditText msgInput
+    ) {
+        eventRepository
+                .createNotificationRequest(
+                        eventId,
+                        message
+                )
                 .addOnSuccessListener(documentReference -> {
+                    msgInput.setText("");
+
                     setText.setVisibility(View.VISIBLE);
-                    setText.setText("Notification sent successfully.");
+                    setText.setText(
+                            "Notification sent successfully."
+                    );
 
                     Log.d(
                             "Notification",
@@ -121,17 +125,17 @@ public class OrganizerEventNotification extends AppCompatActivity {
                                     + documentReference.getId()
                     );
                 })
-                .addOnFailureListener(e -> {
+                .addOnFailureListener(error -> {
                     setText.setVisibility(View.VISIBLE);
-                    setText.setText("Failed to send notification.");
+                    setText.setText(
+                            "Failed to send notification."
+                    );
 
                     Log.e(
                             "Notification",
                             "Failed to create notification request",
-                            e
+                            error
                     );
                 });
     }
-
-
 }

@@ -530,6 +530,30 @@ public class EventRepository {
     }
 
     /**
+     * Creates a request for the backend to send an event notification to
+     * attendees.
+     *
+     * The Cloud Function listening to this subcollection loads the event name
+     * and sends the actual FCM notification.
+     *
+     * @param eventId Firestore document ID of the event
+     * @param message notification body entered by the organizer
+     * @return task containing the newly created request document
+     */
+    public Task<DocumentReference> createNotificationRequest(
+            String eventId,
+            String message
+    ) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("message", message);
+
+        return eventsRef
+                .document(eventId)
+                .collection("notificationRequests")
+                .add(data);
+    }
+
+    /**
      * Deletes an event and the application data associated with it.
      *
      * This includes attendee documents under the event, notification requests,
