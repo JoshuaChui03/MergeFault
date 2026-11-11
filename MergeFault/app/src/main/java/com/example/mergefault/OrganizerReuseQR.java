@@ -16,7 +16,6 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.mergefault.data.EventMediaRepository;
 import com.example.mergefault.data.EventRepository;
-import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,7 +30,7 @@ public class OrganizerReuseQR extends AppCompatActivity {
 
     private EventMediaRepository eventMediaRepository;
     private EventRepository eventRepository;
-    private ListenerRegistration eventListenerRegistration;
+    private EventRepository.Subscription eventListenerRegistration;
 
     private QRArrayAdapter qrArrayAdapter;
     private ListView prevQRListView;

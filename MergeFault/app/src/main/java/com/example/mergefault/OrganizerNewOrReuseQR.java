@@ -3,116 +3,192 @@ package com.example.mergefault;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
-import android.view.View;
+import android.util.Log;
 import android.widget.Button;
 import android.widget.ImageView;
+import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.google.firebase.firestore.DocumentReference;
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageReference;
+import com.example.mergefault.data.EventMediaRepository;
+import com.example.mergefault.data.EventRepository;
+import com.google.android.gms.tasks.Tasks;
 
 /**
- * This activity allows organizers to choose whether to generate a new QR code or reuse an existing one.
+ * Allows organizers to choose whether to generate new QR codes or reuse
+ * existing QR codes for a draft event.
  */
 public class OrganizerNewOrReuseQR extends AppCompatActivity {
+
     private Button generateNewQR;
     private Button reuseQR;
     private Button cancelButton;
     private ImageView homeButton;
+
     private String eventId;
+    private String organizerId;
     private Uri selectedImage;
-    private FirebaseFirestore db;
-    private DocumentReference eventRef;
-    private FirebaseStorage firebaseStorage;
-    private StorageReference eventPosterRef;
+
+    private EventRepository eventRepository;
+    private EventMediaRepository eventMediaRepository;
+
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.organizer_generate_or_reuse);
 
-        // Get the necessary objects from the UI
         generateNewQR = findViewById(R.id.generateNewButton);
         cancelButton = findViewById(R.id.cancelButton);
         homeButton = findViewById(R.id.logoImgView);
         reuseQR = findViewById(R.id.continueButton);
 
-        // Receive eventId and selectedImage uri from the previous activity
         Intent intent = getIntent();
         selectedImage = intent.getData();
         eventId = intent.getStringExtra("EventId");
+        organizerId = intent.getStringExtra("OrganizerID");
 
-        // Get instance and reference to the firebase firestore
-        db = FirebaseFirestore.getInstance();
-        eventRef = db.collection("events").document(eventId);
+        eventRepository = new EventRepository();
+        eventMediaRepository = new EventMediaRepository();
 
-        // Get instance and reference to the firebase storage
-        firebaseStorage = FirebaseStorage.getInstance();
-        eventPosterRef = firebaseStorage.getReference().child( "eventPosters/" + eventId + ".jpg");
+        homeButton.setOnClickListener(v ->
+                discardDraftAndOpenHome()
+        );
 
-        // Set click listener for the Logo
-        homeButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                eventPosterRef.delete();
-                eventRef.delete();
-                Intent intent = new Intent(OrganizerNewOrReuseQR.this, OrganizerHomeActivity.class);
-                startActivity(intent);
-                finish();
-            }
+        generateNewQR.setOnClickListener(v -> {
+            Intent generateIntent =
+                    new Intent(
+                            OrganizerNewOrReuseQR.this,
+                            OrganizerGenerateAndShareQR.class
+                    );
+
+            generateIntent.putExtra(
+                    "EventId",
+                    eventId
+            );
+
+            startActivity(generateIntent);
+            finish();
         });
 
-        // Set click listener for the "Generate New QR" button
-        generateNewQR.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                // Start OrganizerGenerateAndShareQR activity to generate a new QR code
-                Intent intent = new Intent(OrganizerNewOrReuseQR.this, OrganizerGenerateAndShareQR.class);
-                intent.putExtra("EventId", eventId);
-                startActivity(intent);
-                finish();
+        reuseQR.setOnClickListener(v -> {
+            if (selectedImage == null) {
+                Toast.makeText(
+                        OrganizerNewOrReuseQR.this,
+                        "Event poster is unavailable",
+                        Toast.LENGTH_SHORT
+                ).show();
+                return;
             }
+
+            Intent reuseIntent =
+                    new Intent(
+                            OrganizerNewOrReuseQR.this,
+                            OrganizerReuseQR.class
+                    )
+                            .setData(selectedImage)
+                            .addFlags(
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            );
+
+            reuseIntent.putExtra(
+                    "EventId",
+                    eventId
+            );
+
+            startActivity(reuseIntent);
+            finish();
         });
 
-        // Set click listener for the "Reuse Existing QR" button
-        reuseQR.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                // Start OrganizerGenerateAndShareQR activity to generate a new QR code
-                Intent intent = new Intent(OrganizerNewOrReuseQR.this, OrganizerReuseQR.class).setData(selectedImage).setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                intent.putExtra("EventId", eventId);
-                startActivity(intent);
-                finish();
-            }
-        });
+        cancelButton.setOnClickListener(v ->
+                discardDraftAndOpenAddEvent()
+        );
 
-        // Set click listener for the "Cancel" button
-        cancelButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                eventPosterRef.delete();
-                eventRef.delete();
-                Intent intent = new Intent(OrganizerNewOrReuseQR.this, OrganizerAddEventActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        });
+        OnBackPressedCallback callback =
+                new OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        discardDraftAndOpenAddEvent();
+                    }
+                };
 
-        // Set what happens when back button is pressed
-        OnBackPressedCallback callback = new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                eventPosterRef.delete();
-                eventRef.delete();
-                Intent intent = new Intent(OrganizerNewOrReuseQR.this, OrganizerAddEventActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        };
-        OrganizerNewOrReuseQR.this.getOnBackPressedDispatcher().addCallback(this, callback);
+        getOnBackPressedDispatcher()
+                .addCallback(
+                        this,
+                        callback
+                );
+    }
+
+    /**
+     * Removes the unfinished draft before returning home.
+     */
+    private void discardDraftAndOpenHome() {
+        setNavigationEnabled(false);
+
+        discardDraft(() -> {
+            Intent homeIntent =
+                    new Intent(
+                            OrganizerNewOrReuseQR.this,
+                            OrganizerHomeActivity.class
+                    );
+
+            startActivity(homeIntent);
+            finish();
+        });
+    }
+
+    /**
+     * Removes the unfinished draft before returning to event creation.
+     */
+    private void discardDraftAndOpenAddEvent() {
+        setNavigationEnabled(false);
+
+        discardDraft(() -> {
+            Intent addEventIntent =
+                    new Intent(
+                            OrganizerNewOrReuseQR.this,
+                            OrganizerAddEventActivity.class
+                    );
+
+            addEventIntent.putExtra(
+                    "OrganizerID",
+                    organizerId
+            );
+
+            startActivity(addEventIntent);
+            finish();
+        });
+    }
+
+    /**
+     * Deletes the draft document and its uploaded poster through repositories.
+     */
+    private void discardDraft(Runnable onComplete) {
+        Tasks.whenAll(
+                        eventRepository.deleteDraftEvent(eventId),
+                        eventMediaRepository.deleteEventPoster(eventId)
+                )
+                .addOnCompleteListener(task -> {
+                    if (!task.isSuccessful()) {
+                        Log.e(
+                                "EventCleanup",
+                                "Draft cleanup did not fully complete",
+                                task.getException()
+                        );
+                    }
+
+                    onComplete.run();
+                });
+    }
+
+    /**
+     * Prevents duplicate cleanup/navigation actions while deletion is running.
+     */
+    private void setNavigationEnabled(boolean enabled) {
+        generateNewQR.setEnabled(enabled);
+        reuseQR.setEnabled(enabled);
+        cancelButton.setEnabled(enabled);
+        homeButton.setEnabled(enabled);
     }
 }

@@ -27,6 +27,16 @@ import java.util.Map;
 
 public class EventRepository {
 
+    /**
+     * Handle for a realtime event listener.
+     *
+     * Keeping this abstraction in the repository prevents Activities from
+     * depending directly on Firestore's ListenerRegistration type.
+     */
+    public interface Subscription {
+        void remove();
+    }
+
     private final FirebaseFirestore db;
     public static final String STATUS_DRAFT = "draft";
     public static final String STATUS_PUBLISHED = "published";
@@ -48,8 +58,9 @@ public class EventRepository {
      * @param listener callback that receives mapped Event objects
      * @return registration that can be removed when the caller is destroyed
      */
-    public ListenerRegistration listenToEvents(EventsListener listener) {
-        return eventsRef.addSnapshotListener((snapshot, error) -> {
+    public Subscription listenToEvents(EventsListener listener) {
+        ListenerRegistration registration =
+                eventsRef.addSnapshotListener((snapshot, error) -> {
             if (error != null) {
                 listener.onError(error);
                 return;
@@ -65,6 +76,8 @@ public class EventRepository {
 
             listener.onEventsChanged(events);
         });
+
+        return registration::remove;
     }
 
     /**
@@ -76,8 +89,9 @@ public class EventRepository {
      * @param listener callback that receives published Event objects
      * @return registration that can be removed when the caller is destroyed
      */
-    public ListenerRegistration listenToPublishedEvents(EventsListener listener) {
-        return eventsRef.addSnapshotListener((snapshot, error) -> {
+    public Subscription listenToPublishedEvents(EventsListener listener) {
+        ListenerRegistration registration =
+                eventsRef.addSnapshotListener((snapshot, error) -> {
             if (error != null) {
                 listener.onError(error);
                 return;
@@ -97,6 +111,8 @@ public class EventRepository {
 
             listener.onEventsChanged(events);
         });
+
+        return registration::remove;
     }
 
     /**

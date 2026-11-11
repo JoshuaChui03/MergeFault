@@ -13,9 +13,6 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.mergefault.data.EventRepository;
-import com.google.firebase.firestore.*;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageReference;
 
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -27,7 +24,7 @@ import java.util.List;
  */
 public class AdminManageEvents extends AppCompatActivity{
     private EventRepository eventRepository;
-    private ListenerRegistration eventsListenerRegistration;
+    private EventRepository.Subscription eventsListenerRegistration;
     private ArrayList<Event> eventDataList;
     private EventArrayAdapter eventArrayAdapter;
     private ListView eventsList;

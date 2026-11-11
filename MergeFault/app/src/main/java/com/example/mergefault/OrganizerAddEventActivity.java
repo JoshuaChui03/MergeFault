@@ -538,6 +538,11 @@ public class OrganizerAddEventActivity extends AppCompatActivity
                 eventId
         );
 
+        intent.putExtra(
+                "OrganizerID",
+                organizerId
+        );
+
         startActivity(intent);
         finish();
     }

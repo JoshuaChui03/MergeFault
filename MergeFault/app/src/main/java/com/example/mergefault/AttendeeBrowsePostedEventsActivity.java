@@ -18,7 +18,6 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.mergefault.data.AttendeeRepository;
 import com.example.mergefault.data.EventRepository;
-import com.google.firebase.firestore.ListenerRegistration;
 import com.squareup.picasso.Picasso;
 
 import java.util.ArrayList;
@@ -38,7 +37,7 @@ public class AttendeeBrowsePostedEventsActivity extends AppCompatActivity {
     private ArrayList<Event> eventDataList;
     private AttendeeRepository attendeeRepository;
     private EventRepository eventRepository;
-    private ListenerRegistration eventsListenerRegistration;
+    private EventRepository.Subscription eventsListenerRegistration;
     private Button cancelButton;
     private ImageView notificationButton;
 

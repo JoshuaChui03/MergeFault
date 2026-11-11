@@ -15,7 +15,6 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.mergefault.data.EventRepository;
-import com.google.firebase.firestore.ListenerRegistration;
 
 
 import java.util.ArrayList;
@@ -34,7 +33,7 @@ public class OrganizerViewEventsActivity extends AppCompatActivity {
     private EventArrayAdapter eventArrayAdapter;
     private ArrayList<Event> createdEvents;
     private EventRepository eventRepository;
-    private ListenerRegistration eventsListenerRegistration;
+    private EventRepository.Subscription eventsListenerRegistration;
     private String organizerId;
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
