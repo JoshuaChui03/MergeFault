@@ -10,6 +10,7 @@ import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.google.firebase.firestore.WriteBatch;
 import com.google.firebase.firestore.QuerySnapshot;
@@ -24,6 +25,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class EventRepository {
 
@@ -55,14 +57,86 @@ public class EventRepository {
     }
 
     /**
-     * Listens for real-time changes to the events collection.
+     * Listens for all events.
+     *
+     * This broad collection listener is retained for the legacy admin tooling
+     * only. Production attendee and organizer flows use constrained queries
+     * that can be authorized by Firestore security rules.
      *
      * @param listener callback that receives mapped Event objects
      * @return registration that can be removed when the caller is destroyed
      */
-    public Subscription listenToEvents(EventsListener listener) {
+    public Subscription listenToAllEventsForAdmin(EventsListener listener) {
+        return listenToQuery(eventsRef, listener);
+    }
+
+    /**
+     * Listens only to events owned by the currently authenticated Firebase user.
+     *
+     * The OwnerUid predicate is part of the Firestore query itself so future
+     * security rules do not need to allow a broad read that is filtered only on
+     * the client.
+     */
+    public Subscription listenToOwnedEvents(EventsListener listener) {
+        AtomicBoolean active = new AtomicBoolean(true);
+        ListenerRegistration[] registration = new ListenerRegistration[1];
+
+        authRepository
+                .getOrCreateUserId()
+                .addOnSuccessListener(ownerUid -> {
+                    if (!active.get()) {
+                        return;
+                    }
+
+                    registration[0] = attachQueryListener(
+                            eventsRef.whereEqualTo("OwnerUid", ownerUid),
+                            listener
+                    );
+                })
+                .addOnFailureListener(error -> {
+                    if (active.get()) {
+                        listener.onError(error);
+                    }
+                });
+
+        return () -> {
+            active.set(false);
+
+            if (registration[0] != null) {
+                registration[0].remove();
+            }
+        };
+    }
+
+    /**
+     * Listens for events that are explicitly published and safe for attendee
+     * discovery.
+     *
+     * The publication predicate is enforced by Firestore rather than filtering
+     * a broad collection snapshot on the client.
+     */
+    public Subscription listenToPublishedEvents(EventsListener listener) {
+        return listenToQuery(
+                eventsRef.whereEqualTo("Status", STATUS_PUBLISHED),
+                listener
+        );
+    }
+
+    private Subscription listenToQuery(
+            Query query,
+            EventsListener listener
+    ) {
         ListenerRegistration registration =
-                eventsRef.addSnapshotListener((snapshot, error) -> {
+                attachQueryListener(query, listener);
+
+        return registration::remove;
+    }
+
+    private ListenerRegistration attachQueryListener(
+            Query query,
+            EventsListener listener
+    ) {
+        return query.addSnapshotListener((snapshot, error) -> {
             if (error != null) {
                 listener.onError(error);
                 return;
@@ -78,43 +152,6 @@ public class EventRepository {
 
             listener.onEventsChanged(events);
         });
-
-        return registration::remove;
-    }
-
-    /**
-     * Listens for events that are ready to be shown to attendees.
-     *
-     * Events created before the Status field was introduced are treated as
-     * published so existing demo data remains visible.
-     *
-     * @param listener callback that receives published Event objects
-     * @return registration that can be removed when the caller is destroyed
-     */
-    public Subscription listenToPublishedEvents(EventsListener listener) {
-        ListenerRegistration registration =
-                eventsRef.addSnapshotListener((snapshot, error) -> {
-            if (error != null) {
-                listener.onError(error);
-                return;
-            }
-
-            List<Event> events = new ArrayList<>();
-
-            if (snapshot != null) {
-                for (DocumentSnapshot document : snapshot.getDocuments()) {
-                    String status = document.getString("Status");
-
-                    if (status == null || STATUS_PUBLISHED.equals(status)) {
-                        events.add(getEventFromDocument(document));
-                    }
-                }
-            }
-
-            listener.onEventsChanged(events);
-        });
-
-        return registration::remove;
     }
 
     /**

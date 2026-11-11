@@ -70,13 +70,13 @@ public class OrganizerReuseQR extends AppCompatActivity {
         prevQRListView.setAdapter(qrArrayAdapter);
 
         /*
-         * Listen to events through EventRepository.
+         * Listen to published events through EventRepository.
          *
          * Any check-in QR stored in Firebase Storage whose event ID is not
          * currently present in Firestore is considered reusable.
          */
         eventListenerRegistration =
-                eventRepository.listenToEvents(
+                eventRepository.listenToPublishedEvents(
                         new EventRepository.EventsListener() {
 
                             @Override

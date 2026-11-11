@@ -119,14 +119,12 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
                                     .into(eventPoster);
                         }
                     } else {
-                        eventRepository.deleteEvent(eventId)
-                                .addOnFailureListener(error ->
-                                        Log.e(
-                                                "Firestore",
-                                                "Failed to delete expired event",
-                                                error
-                                        )
-                                );
+                        signUpButton.setEnabled(false);
+                        Toast.makeText(
+                                getApplicationContext(),
+                                "This event has expired.",
+                                Toast.LENGTH_SHORT
+                        ).show();
                     }
                 })
                 .addOnFailureListener(error ->

@@ -79,7 +79,7 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
         signedUpEventsList.setAdapter(eventArrayAdapter);
 
         // Listen for event changes through the repository.
-        eventsListenerRegistration = eventRepository.listenToEvents(
+        eventsListenerRegistration = eventRepository.listenToPublishedEvents(
                 new EventRepository.EventsListener() {
                     @Override
                     public void onEventsChanged(List<Event> events) {
@@ -123,15 +123,6 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
                                                 Log.e(
                                                         "Firestore",
                                                         "Failed to check event sign-up",
-                                                        error
-                                                )
-                                        );
-                            } else {
-                                eventRepository.deleteEvent(event.getEventID())
-                                        .addOnFailureListener(error ->
-                                                Log.e(
-                                                        "Firestore",
-                                                        "Failed to delete expired event",
                                                         error
                                                 )
                                         );

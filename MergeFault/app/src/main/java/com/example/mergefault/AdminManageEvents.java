@@ -49,7 +49,7 @@ public class AdminManageEvents extends AppCompatActivity{
         eventsList.setAdapter(eventArrayAdapter);
 
         // Listen for event changes through the repository instead of accessing Firestore directly.
-        eventsListenerRegistration = eventRepository.listenToEvents(
+        eventsListenerRegistration = eventRepository.listenToAllEventsForAdmin(
                 new EventRepository.EventsListener() {
                     @Override
                     public void onEventsChanged(List<Event> events) {

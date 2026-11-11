@@ -97,15 +97,6 @@ public class AttendeeBrowsePostedEventsActivity extends AppCompatActivity {
 
                             if (currentDate.before(event.getDateTime().getTime())) {
                                 eventDataList.add(event);
-                            } else {
-                                eventRepository.deleteEvent(event.getEventID())
-                                        .addOnFailureListener(error ->
-                                                Log.e(
-                                                        "Firestore",
-                                                        "Failed to delete expired event",
-                                                        error
-                                                )
-                                        );
                             }
                         }
 

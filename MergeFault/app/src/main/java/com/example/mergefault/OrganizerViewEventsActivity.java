@@ -20,7 +20,6 @@ import com.example.mergefault.data.EventRepository;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * This Activity displays all of the organizer's current events
@@ -58,7 +57,7 @@ public class OrganizerViewEventsActivity extends AppCompatActivity {
         eventRepository = new EventRepository();
 
         // Listen for event changes through the repository instead of accessing Firestore directly.
-        eventsListenerRegistration = eventRepository.listenToEvents(
+        eventsListenerRegistration = eventRepository.listenToOwnedEvents(
                 new EventRepository.EventsListener() {
                     @Override
                     public void onEventsChanged(List<Event> events) {
@@ -75,9 +74,7 @@ public class OrganizerViewEventsActivity extends AppCompatActivity {
                             }
 
                             if (currentTime.before(event.getDateTime().getTime())) {
-                                if (Objects.equals(event.getOrganizerId(), organizerId)) {
-                                    createdEvents.add(event);
-                                }
+                                createdEvents.add(event);
                             } else {
                                 eventRepository.deleteEvent(event.getEventID())
                                         .addOnFailureListener(error ->

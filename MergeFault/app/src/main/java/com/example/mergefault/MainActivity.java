@@ -85,13 +85,22 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        // Set OnClickListener for adminButton
-        adminButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(MainActivity.this, AdminHomeActivity.class);
-                startActivity(intent);
-            }
-        });
+        // Admin tooling is available only in debug builds. The production
+        // release has no trusted admin role, so exposing these destructive
+        // screens would imply security that the client cannot provide.
+        if (BuildConfig.DEBUG) {
+            adminButton.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Intent intent = new Intent(
+                            MainActivity.this,
+                            AdminHomeActivity.class
+                    );
+                    startActivity(intent);
+                }
+            });
+        } else {
+            adminButton.setVisibility(View.GONE);
+        }
     }
 }

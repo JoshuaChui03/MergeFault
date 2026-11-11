@@ -27,6 +27,7 @@ import static org.junit.Assert.assertEquals;
 
 import android.util.Log;
 
+import com.example.mergefault.data.EventRepository;
 import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentSnapshot;
@@ -364,6 +365,7 @@ public class AttendeeTest {
         event.put("GeoLocOn", false);
         event.put("Location", "Test Location");
         event.put("OrganizerID", "test-organizer");
+        event.put("Status", EventRepository.STATUS_PUBLISHED);
         event.put("AttendeeLimit", 20);
 
         Tasks.await(
