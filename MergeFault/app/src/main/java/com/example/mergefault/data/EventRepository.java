@@ -488,9 +488,17 @@ public class EventRepository {
                         db.runTransaction(transaction -> {
                             DocumentSnapshot signupDocument =
                                     transaction.get(eventAttendeeRef);
+                            DocumentSnapshot attendeeDocument =
+                                    transaction.get(attendeeRef);
 
                             if (signupDocument.exists()) {
                                 return SignUpResult.ALREADY_SIGNED_UP;
+                            }
+
+                            if (!attendeeDocument.exists()) {
+                                throw new IllegalStateException(
+                                        "Attendee profile no longer exists"
+                                );
                             }
 
                             Map<String, Object> eventAttendeeData =
@@ -498,6 +506,14 @@ public class EventRepository {
                             eventAttendeeData.put("CheckedIn", false);
                             eventAttendeeData.put("CheckedInCount", 0);
                             eventAttendeeData.put("OwnerUid", ownerUid);
+                            eventAttendeeData.put(
+                                    "AttendeeName",
+                                    attendeeDocument.getString("AttendeeName")
+                            );
+                            eventAttendeeData.put(
+                                    "AttendeeProfile",
+                                    attendeeDocument.getString("AttendeeProfile")
+                            );
 
                             transaction.set(
                                     eventAttendeeRef,
@@ -629,8 +645,11 @@ public class EventRepository {
      * Deletes an event and the application data associated with it.
      *
      * This includes attendee documents under the event, notification requests,
-     * attendee signedInEvents references, the event poster, both QR codes, and
-     * finally the event document itself.
+     * the event poster, both QR codes, and finally the event document itself.
+     *
+     * Attendee profile documents are intentionally not mutated here. They are
+     * private user-owned records, so an organizer must not edit another user's
+     * signedInEvents list during event cleanup.
      *
      * @param eventId Firestore document ID of the event to delete
      * @return a Task that completes when the full deletion has finished
@@ -651,15 +670,9 @@ public class EventRepository {
         Task<QuerySnapshot> notificationRequestsTask =
                 notificationRequestsRef.get();
 
-        Task<QuerySnapshot> attendeeProfilesTask =
-                attendeesRef
-                        .whereArrayContains("signedInEvents", eventId)
-                        .get();
-
         return Tasks.whenAll(
                         eventAttendeesTask,
-                        notificationRequestsTask,
-                        attendeeProfilesTask
+                        notificationRequestsTask
                 )
                 .onSuccessTask(unused -> {
                     List<Task<?>> deletionTasks = new ArrayList<>();
@@ -675,16 +688,6 @@ public class EventRepository {
                             notificationRequestsTask.getResult()) {
                         deletionTasks.add(
                                 request.getReference().delete()
-                        );
-                    }
-
-                    for (QueryDocumentSnapshot attendee :
-                            attendeeProfilesTask.getResult()) {
-                        deletionTasks.add(
-                                attendee.getReference().update(
-                                        "signedInEvents",
-                                        FieldValue.arrayRemove(eventId)
-                                )
                         );
                     }
 

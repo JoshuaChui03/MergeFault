@@ -11,6 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
 
+import com.example.mergefault.data.AuthRepository;
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.Task;
 import com.google.firebase.firestore.DocumentReference;
@@ -93,33 +94,50 @@ public class PushNotificationService extends FirebaseMessagingService {
      * @param title  The title of the notification.
      * @param message The body text of the notification.
      */
-    public Task<DocumentReference> addNotificationUpdate(String token, String title, String message) {
-        FirebaseFirestore db = FirebaseFirestore.getInstance();
-        DocumentReference tokenRef = db.collection("notifications").document(token);
-        DocumentReference notificationRef =
-                tokenRef.collection("allnotifications").document();
+    public Task<DocumentReference> addNotificationUpdate(
+            String token,
+            String title,
+            String message
+    ) {
+        AuthRepository authRepository = new AuthRepository();
 
-        Map<String, Object> deviceData = new HashMap<>();
-        deviceData.put("devicetoken", token);
+        return authRepository
+                .getOrCreateUserId()
+                .onSuccessTask(ownerUid -> {
+                    FirebaseFirestore db = FirebaseFirestore.getInstance();
+                    DocumentReference tokenRef =
+                            db.collection("notifications").document(token);
+                    DocumentReference notificationRef =
+                            tokenRef.collection("allnotifications").document();
 
-        Map<String, Object> notificationData = new HashMap<>();
-        notificationData.put("title", title);
-        notificationData.put("message", message);
+                    Map<String, Object> deviceData = new HashMap<>();
+                    deviceData.put("devicetoken", token);
+                    deviceData.put("OwnerUid", ownerUid);
 
-        WriteBatch batch = db.batch();
-        batch.set(tokenRef, deviceData, SetOptions.merge());
-        batch.set(notificationRef, notificationData);
+                    Map<String, Object> notificationData = new HashMap<>();
+                    notificationData.put("title", title);
+                    notificationData.put("message", message);
+                    notificationData.put("OwnerUid", ownerUid);
 
-        return batch.commit().continueWith(task -> {
-            if (!task.isSuccessful()) {
-                Exception exception = task.getException();
-                if (exception != null) {
-                    throw exception;
-                }
-                throw new IllegalStateException("Failed to store notification");
-            }
-            return notificationRef;
-        });
+                    WriteBatch batch = db.batch();
+                    batch.set(tokenRef, deviceData, SetOptions.merge());
+                    batch.set(notificationRef, notificationData);
+
+                    return batch.commit().continueWith(task -> {
+                        if (!task.isSuccessful()) {
+                            Exception exception = task.getException();
+                            if (exception != null) {
+                                throw exception;
+                            }
+
+                            throw new IllegalStateException(
+                                    "Failed to store notification"
+                            );
+                        }
+
+                        return notificationRef;
+                    });
+                });
     }
 
 
