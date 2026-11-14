@@ -8,13 +8,13 @@ import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.google.firebase.firestore.WriteBatch;
 import com.google.firebase.firestore.QuerySnapshot;
 import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.functions.FirebaseFunctions;
 import com.google.firebase.storage.FirebaseStorage;
 import com.google.firebase.storage.StorageException;
 import com.google.firebase.storage.StorageReference;
@@ -44,16 +44,16 @@ public class EventRepository {
     public static final String STATUS_PUBLISHED = "published";
 
     private final CollectionReference eventsRef;
-    private final CollectionReference attendeesRef;
     private final FirebaseStorage storage;
     private final AuthRepository authRepository;
+    private final FirebaseFunctions functions;
 
     public EventRepository() {
         db = FirebaseFirestore.getInstance();
         eventsRef = db.collection("events");
-        attendeesRef = db.collection("attendees");
         storage = FirebaseStorage.getInstance();
         authRepository = new AuthRepository();
+        functions = FirebaseFunctions.getInstance();
     }
 
     /**
@@ -462,8 +462,7 @@ public class EventRepository {
     }
 
     /**
-     * Adds an attendee to an event and records the event on the attendee profile.
-     * Both writes are performed in the same transaction.
+     * Signs the authenticated attendee up through the trusted callable backend.
      *
      * @param eventId Firestore document ID of the event
      * @param attendeeId Firestore document ID of the attendee
@@ -473,67 +472,51 @@ public class EventRepository {
             String eventId,
             String attendeeId
     ) {
-        DocumentReference attendeeRef =
-                attendeesRef.document(attendeeId);
-
-        DocumentReference eventAttendeeRef =
-                eventsRef
-                        .document(eventId)
-                        .collection("attendees")
-                        .document(attendeeId);
+        Map<String, Object> data = new HashMap<>();
+        data.put("eventId", eventId);
+        data.put("attendeeId", attendeeId);
 
         return authRepository
                 .getOrCreateUserId()
-                .onSuccessTask(ownerUid ->
-                        db.runTransaction(transaction -> {
-                            DocumentSnapshot signupDocument =
-                                    transaction.get(eventAttendeeRef);
-                            DocumentSnapshot attendeeDocument =
-                                    transaction.get(attendeeRef);
+                .onSuccessTask(unused ->
+                        functions
+                                .getHttpsCallable("signUpForEvent")
+                                .call(data)
+                                .continueWith(task -> {
+                                    if (!task.isSuccessful()) {
+                                        Exception error = task.getException();
 
-                            if (signupDocument.exists()) {
-                                return SignUpResult.ALREADY_SIGNED_UP;
-                            }
+                                        if (error != null) {
+                                            throw error;
+                                        }
 
-                            if (!attendeeDocument.exists()) {
-                                throw new IllegalStateException(
-                                        "Attendee profile no longer exists"
-                                );
-                            }
+                                        throw new IllegalStateException(
+                                                "Sign-up command failed"
+                                        );
+                                    }
 
-                            Map<String, Object> eventAttendeeData =
-                                    new HashMap<>();
-                            eventAttendeeData.put("CheckedIn", false);
-                            eventAttendeeData.put("CheckedInCount", 0);
-                            eventAttendeeData.put("OwnerUid", ownerUid);
-                            eventAttendeeData.put(
-                                    "AttendeeName",
-                                    attendeeDocument.getString("AttendeeName")
-                            );
-                            eventAttendeeData.put(
-                                    "AttendeeProfile",
-                                    attendeeDocument.getString("AttendeeProfile")
-                            );
+                                    Object rawResult =
+                                            task.getResult().getData();
 
-                            transaction.set(
-                                    eventAttendeeRef,
-                                    eventAttendeeData
-                            );
+                                    if (!(rawResult instanceof Map<?, ?>)) {
+                                        throw new IllegalStateException(
+                                                "Sign-up command returned invalid data"
+                                        );
+                                    }
 
-                            transaction.update(
-                                    attendeeRef,
-                                    "signedInEvents",
-                                    FieldValue.arrayUnion(eventId)
-                            );
+                                    Object signedUp =
+                                            ((Map<?, ?>) rawResult)
+                                                    .get("signedUp");
 
-                            return SignUpResult.SIGNED_UP;
-                        })
+                                    return Boolean.TRUE.equals(signedUp)
+                                            ? SignUpResult.SIGNED_UP
+                                            : SignUpResult.ALREADY_SIGNED_UP;
+                                })
                 );
     }
 
     /**
-     * Removes an attendee from an event and removes the event from the attendee
-     * profile in one atomic batch.
+     * Withdraws the authenticated attendee through the trusted callable backend.
      *
      * @param eventId Firestore document ID of the event
      * @param attendeeId Firestore document ID of the attendee
@@ -543,28 +526,36 @@ public class EventRepository {
             String eventId,
             String attendeeId
     ) {
-        DocumentReference attendeeRef =
-                attendeesRef.document(attendeeId);
+        Map<String, Object> data = new HashMap<>();
+        data.put("eventId", eventId);
+        data.put("attendeeId", attendeeId);
 
-        DocumentReference eventAttendeeRef =
-                eventsRef
-                        .document(eventId)
-                        .collection("attendees")
-                        .document(attendeeId);
+        return authRepository
+                .getOrCreateUserId()
+                .onSuccessTask(unused ->
+                        functions
+                                .getHttpsCallable("withdrawFromEvent")
+                                .call(data)
+                                .continueWith(task -> {
+                                    if (!task.isSuccessful()) {
+                                        Exception error = task.getException();
 
-        WriteBatch batch = db.batch();
-        batch.delete(eventAttendeeRef);
-        batch.update(
-                attendeeRef,
-                "signedInEvents",
-                FieldValue.arrayRemove(eventId)
-        );
+                                        if (error != null) {
+                                            throw error;
+                                        }
 
-        return batch.commit();
+                                        throw new IllegalStateException(
+                                                "Withdrawal command failed"
+                                        );
+                                    }
+
+                                    return null;
+                                })
+                );
     }
 
     /**
-     * Records an attendee check-in and increments the check-in count.
+     * Records an attendee check-in through the trusted callable backend.
      *
      * @param eventId Firestore document ID of the event
      * @param attendeeId Firestore document ID of the attendee
@@ -576,40 +567,46 @@ public class EventRepository {
             String attendeeId,
             String locationInfo
     ) {
-        DocumentReference eventAttendeeRef =
-                eventsRef
-                        .document(eventId)
-                        .collection("attendees")
-                        .document(attendeeId);
+        Map<String, Object> data = new HashMap<>();
+        data.put("eventId", eventId);
+        data.put("attendeeId", attendeeId);
+        data.put("locationInfo", locationInfo);
 
-        return db.runTransaction(transaction -> {
-            DocumentSnapshot attendeeDocument =
-                    transaction.get(eventAttendeeRef);
+        return authRepository
+                .getOrCreateUserId()
+                .onSuccessTask(unused ->
+                        functions
+                                .getHttpsCallable("checkInToEvent")
+                                .call(data)
+                                .continueWith(task -> {
+                                    if (!task.isSuccessful()) {
+                                        Exception error = task.getException();
 
-            if (!attendeeDocument.exists()) {
-                return false;
-            }
+                                        if (error != null) {
+                                            throw error;
+                                        }
 
-            Long currentCheckInCount =
-                    attendeeDocument.getLong("CheckedInCount");
+                                        throw new IllegalStateException(
+                                                "Check-in command failed"
+                                        );
+                                    }
 
-            long updatedCheckInCount =
-                    (currentCheckInCount != null
-                            ? currentCheckInCount
-                            : 0L) + 1L;
+                                    Object rawResult =
+                                            task.getResult().getData();
 
-            Map<String, Object> checkInData = new HashMap<>();
-            checkInData.put("CheckedIn", true);
-            checkInData.put("CheckedInCount", updatedCheckInCount);
-            checkInData.put("CheckInLocation", locationInfo);
+                                    if (!(rawResult instanceof Map<?, ?>)) {
+                                        throw new IllegalStateException(
+                                                "Check-in command returned invalid data"
+                                        );
+                                    }
 
-            transaction.update(
-                    eventAttendeeRef,
-                    checkInData
-            );
+                                    Object checkedIn =
+                                            ((Map<?, ?>) rawResult)
+                                                    .get("checkedIn");
 
-            return true;
-        });
+                                    return Boolean.TRUE.equals(checkedIn);
+                                })
+                );
     }
 
     /**

@@ -4,6 +4,7 @@ import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreSettings;
 import com.google.firebase.firestore.MemoryCacheSettings;
+import com.google.firebase.functions.FirebaseFunctions;
 import com.google.firebase.storage.FirebaseStorage;
 
 /**
@@ -16,6 +17,7 @@ public final class FirebaseEmulatorConfig {
     private static final String EMULATOR_HOST = "10.0.2.2";
     private static final int AUTH_PORT = 9099;
     private static final int FIRESTORE_PORT = 8080;
+    private static final int FUNCTIONS_PORT = 5001;
     private static final int STORAGE_PORT = 9199;
 
     private static boolean configured;
@@ -29,6 +31,10 @@ public final class FirebaseEmulatorConfig {
         }
 
         FirebaseAuth.getInstance().useEmulator(EMULATOR_HOST, AUTH_PORT);
+        FirebaseFunctions.getInstance().useEmulator(
+                EMULATOR_HOST,
+                FUNCTIONS_PORT
+        );
         FirebaseStorage.getInstance().useEmulator(EMULATOR_HOST, STORAGE_PORT);
 
         FirebaseFirestore firestore = FirebaseFirestore.getInstance();

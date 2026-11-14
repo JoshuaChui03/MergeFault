@@ -1,12 +1,13 @@
 const {setGlobalOptions} = require("firebase-functions/v2");
 const {
   onDocumentCreated,
+  onDocumentDeleted,
   onDocumentUpdated,
 } = require("firebase-functions/v2/firestore");
 const logger = require("firebase-functions/logger");
 
 const {initializeApp} = require("firebase-admin/app");
-const {getFirestore} = require("firebase-admin/firestore");
+const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 const {getMessaging} = require("firebase-admin/messaging");
 
 initializeApp();
@@ -15,6 +16,12 @@ setGlobalOptions({
   maxInstances: 10,
 });
 
+const eventCommands = require("./eventCommands");
+
+exports.signUpForEvent = eventCommands.signUpForEvent;
+exports.withdrawFromEvent = eventCommands.withdrawFromEvent;
+exports.checkInToEvent = eventCommands.checkInToEvent;
+
 exports.notifyOrganizerOnSignup = onDocumentCreated(
     "events/{eventId}/attendees/{attendeeId}",
     async (event) => {
@@ -22,10 +29,25 @@ exports.notifyOrganizerOnSignup = onDocumentCreated(
       const attendeeId = event.params.attendeeId;
 
       try {
-        const eventSnapshot = await getFirestore()
-            .collection("events")
-            .doc(eventId)
-            .get();
+        const db = getFirestore();
+        const [eventSnapshot, attendeeSnapshot] = await Promise.all([
+          db.collection("events").doc(eventId).get(),
+          db.collection("attendees").doc(attendeeId).get(),
+        ]);
+
+        if (attendeeSnapshot.exists) {
+          const attendeeData = attendeeSnapshot.data();
+
+          await event.data.ref.update({
+            AttendeeName: attendeeData.AttendeeName || null,
+            AttendeeProfile: attendeeData.AttendeeProfile || null,
+          });
+        } else {
+          logger.warn("Attendee profile does not exist", {
+            eventId,
+            attendeeId,
+          });
+        }
 
         if (!eventSnapshot.exists) {
           logger.warn("Event does not exist", {
@@ -214,6 +236,107 @@ exports.notifyAttendeesFromOrganizerRequest = onDocumentCreated(
         logger.error("Failed to send attendee notification", {
           eventId,
           requestId,
+          error: error.message,
+        });
+
+        throw error;
+      }
+    },
+);
+
+/**
+ * Keeps the organizer-visible attendee snapshot synchronized when an attendee
+ * edits their private profile. Missing memberships are ignored because an
+ * event may have been deleted since signedInEvents was last updated.
+ */
+exports.syncAttendeeSnapshotsOnProfileUpdate = onDocumentUpdated(
+    "attendees/{attendeeId}",
+    async (event) => {
+      const attendeeId = event.params.attendeeId;
+      const before = event.data.before.data();
+      const after = event.data.after.data();
+
+      const nameChanged = before.AttendeeName !== after.AttendeeName;
+      const profileChanged =
+          before.AttendeeProfile !== after.AttendeeProfile;
+
+      if (!nameChanged && !profileChanged) {
+        return;
+      }
+
+      const signedInEvents = Array.isArray(after.signedInEvents) ?
+        after.signedInEvents.filter((eventId) =>
+          typeof eventId === "string" && eventId.length > 0,
+        ) :
+        [];
+
+      if (signedInEvents.length === 0) {
+        return;
+      }
+
+      const db = getFirestore();
+      const attendeeName = after.AttendeeName || null;
+      const attendeeProfile = after.AttendeeProfile || null;
+
+      await Promise.all(signedInEvents.map(async (eventId) => {
+        const membershipRef = db
+            .collection("events")
+            .doc(eventId)
+            .collection("attendees")
+            .doc(attendeeId);
+
+        const membershipSnapshot = await membershipRef.get();
+
+        if (!membershipSnapshot.exists) {
+          return;
+        }
+
+        await membershipRef.update({
+          AttendeeName: attendeeName,
+          AttendeeProfile: attendeeProfile,
+        });
+      }));
+
+      logger.info("Attendee event snapshots synchronized", {
+        attendeeId,
+        eventCount: signedInEvents.length,
+      });
+    },
+);
+
+/**
+ * Removes an event reference from an attendee's private profile whenever their
+ * event membership is deleted. This covers both attendee withdrawal and full
+ * event deletion without requiring an organizer client to edit attendee data.
+ */
+exports.cleanupAttendeeAfterMembershipDelete = onDocumentDeleted(
+    "events/{eventId}/attendees/{attendeeId}",
+    async (event) => {
+      const eventId = event.params.eventId;
+      const attendeeId = event.params.attendeeId;
+      const attendeeRef = getFirestore()
+          .collection("attendees")
+          .doc(attendeeId);
+
+      try {
+        await attendeeRef.update({
+          signedInEvents: FieldValue.arrayRemove(eventId),
+        });
+
+        logger.info("Removed deleted event from attendee profile", {
+          eventId,
+          attendeeId,
+        });
+      } catch (error) {
+        // The attendee profile may already have been removed by debug/admin
+        // cleanup. In that case there is nothing left to reconcile.
+        if (error.code === 5 || error.code === "not-found") {
+          return;
+        }
+
+        logger.error("Failed to clean attendee event reference", {
+          eventId,
+          attendeeId,
           error: error.message,
         });
 

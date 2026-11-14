@@ -19,3 +19,6 @@ local.properties
 
 # macOS
 **/.DS_Store
+
+firebase-debug.log
+firestore-debug.log

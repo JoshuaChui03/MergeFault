@@ -8,7 +8,6 @@ import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.google.firebase.firestore.SetOptions;
@@ -19,7 +18,6 @@ import com.google.firebase.storage.StorageReference;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -191,77 +189,7 @@ public class AttendeeRepository {
 
                     return attendeesRef
                             .document(attendeeId)
-                            .set(data, SetOptions.merge())
-                            .onSuccessTask(unused ->
-                                    syncEventAttendeeProfile(
-                                            attendeeId,
-                                            name,
-                                            profileImageUrl
-                                    )
-                            );
-                });
-    }
-
-    /**
-     * Keeps the organizer-visible attendee snapshot on joined events in sync
-     * with the attendee's current name and profile image.
-     */
-    private Task<Void> syncEventAttendeeProfile(
-            String attendeeId,
-            String name,
-            String profileImageUrl
-    ) {
-        return attendeesRef
-                .document(attendeeId)
-                .get()
-                .onSuccessTask(document -> {
-                    Object signedInEventsValue =
-                            document.get("signedInEvents");
-                    List<Task<Void>> updateTasks = new ArrayList<>();
-
-                    if (signedInEventsValue instanceof List<?>) {
-                        for (Object eventValue : (List<?>) signedInEventsValue) {
-                            if (!(eventValue instanceof String)) {
-                                continue;
-                            }
-
-                            Map<String, Object> snapshotData = new HashMap<>();
-                            snapshotData.put("AttendeeName", name);
-                            snapshotData.put("AttendeeProfile", profileImageUrl);
-
-                            Task<Void> updateTask = db
-                                    .collection("events")
-                                    .document((String) eventValue)
-                                    .collection("attendees")
-                                    .document(attendeeId)
-                                    .update(snapshotData)
-                                    .continueWithTask(task -> {
-                                        if (task.isSuccessful()) {
-                                            return Tasks.forResult(null);
-                                        }
-
-                                        Exception error = task.getException();
-                                        if (error instanceof FirebaseFirestoreException &&
-                                                ((FirebaseFirestoreException) error)
-                                                        .getCode() ==
-                                                        FirebaseFirestoreException.Code.NOT_FOUND) {
-                                            return Tasks.forResult(null);
-                                        }
-
-                                        if (error != null) {
-                                            throw error;
-                                        }
-
-                                        throw new IllegalStateException(
-                                                "Failed to update attendee event snapshot"
-                                        );
-                                    });
-
-                            updateTasks.add(updateTask);
-                        }
-                    }
-
-                    return Tasks.whenAll(updateTasks);
+                            .set(data, SetOptions.merge());
                 });
     }
 
