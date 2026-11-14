@@ -229,23 +229,12 @@ public class OrganizerReuseQR extends AppCompatActivity {
                     @Override
                     public void onClick(View v) {
 
-                        eventMediaRepository
-                                .deleteEventPoster(eventId)
-                                .addOnFailureListener(
-                                        error ->
-                                                Log.e(
-                                                        "EventMedia",
-                                                        "Failed to delete draft poster",
-                                                        error
-                                                )
-                                );
-
                         eventRepository
                                 .deleteDraftEvent(eventId)
                                 .addOnFailureListener(
                                         error ->
                                                 Log.e(
-                                                        "Firestore",
+                                                        "EventCleanup",
                                                         "Failed to delete draft event",
                                                         error
                                                 )

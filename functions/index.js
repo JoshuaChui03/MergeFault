@@ -19,6 +19,11 @@ setGlobalOptions({
 const eventCommands = require("./eventCommands");
 const attendeeCommands = require("./attendeeCommands");
 
+exports.createDraftEvent = eventCommands.createDraftEvent;
+exports.updateEventPoster = eventCommands.updateEventPoster;
+exports.updateEvent = eventCommands.updateEvent;
+exports.publishEvent = eventCommands.publishEvent;
+exports.deleteDraftEvent = eventCommands.deleteDraftEvent;
 exports.signUpForEvent = eventCommands.signUpForEvent;
 exports.withdrawFromEvent = eventCommands.withdrawFromEvent;
 exports.checkInToEvent = eventCommands.checkInToEvent;

@@ -99,6 +99,310 @@ function requireActivePublishedEvent(eventData) {
   }
 }
 
+
+/**
+ * Returns a required boolean from callable request data.
+ *
+ * @param {Object} data
+ * @param {string} fieldName
+ * @return {boolean}
+ */
+function requireBoolean(data, fieldName) {
+  const value = data && data[fieldName];
+
+  if (typeof value !== "boolean") {
+    throw new HttpsError(
+        "invalid-argument",
+        `${fieldName} must be a boolean.`,
+    );
+  }
+
+  return value;
+}
+
+/**
+ * Returns a required finite number from callable request data.
+ *
+ * @param {Object} data
+ * @param {string} fieldName
+ * @return {number}
+ */
+function requireNumber(data, fieldName) {
+  const value = data && data[fieldName];
+
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new HttpsError(
+        "invalid-argument",
+        `${fieldName} must be a finite number.`,
+    );
+  }
+
+  return value;
+}
+
+/**
+ * Validates an optional attendee limit.
+ *
+ * @param {*} value
+ * @return {?number}
+ */
+function validateAttendeeLimit(value) {
+  if (value === null || typeof value === "undefined") {
+    return null;
+  }
+
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new HttpsError(
+        "invalid-argument",
+        "attendeeLimit must be a positive integer or null.",
+    );
+  }
+
+  return value;
+}
+
+/**
+ * Validates the common editable event fields sent by Android.
+ *
+ * @param {Object} data
+ * @return {Object}
+ */
+function parseEditableEventData(data) {
+  const eventName = requireString(data, "eventName");
+  const location = requireString(data, "location");
+  const placeId = requireString(data, "placeId");
+  const description = requireString(data, "description");
+  const dateTimeMillis = requireNumber(data, "dateTimeMillis");
+  const geoLocOn = requireBoolean(data, "geoLocOn");
+  const attendeeLimit = validateAttendeeLimit(data.attendeeLimit);
+
+  if (eventName.length > 120) {
+    throw new HttpsError(
+        "invalid-argument",
+        "eventName must be 120 characters or fewer.",
+    );
+  }
+
+  if (location.length > 500 || placeId.length > 500) {
+    throw new HttpsError(
+        "invalid-argument",
+        "Event location data is too long.",
+    );
+  }
+
+  if (description.length > 4000) {
+    throw new HttpsError(
+        "invalid-argument",
+        "description must be 4000 characters or fewer.",
+    );
+  }
+
+  return {
+    EventName: eventName,
+    Location: location,
+    PlaceID: placeId,
+    Description: description,
+    DateTime: new Date(dateTimeMillis),
+    GeoLocOn: geoLocOn,
+    AttendeeLimit: attendeeLimit,
+  };
+}
+
+/**
+ * Creates an owned unpublished draft event.
+ */
+exports.createDraftEvent = onCall(async (request) => {
+  const uid = requireAuthenticatedUid(request);
+  const organizerId = requireString(request.data, "organizerId");
+  const eventData = parseEditableEventData(request.data);
+
+  const eventRef = getFirestore().collection("events").doc();
+
+  await eventRef.set({
+    ...eventData,
+    OrganizerID: organizerId,
+    OwnerUid: uid,
+    EventPoster: null,
+    EventID: eventRef.id,
+    Status: "draft",
+  });
+
+  logger.info("Event draft created", {
+    eventId: eventRef.id,
+    uid,
+  });
+
+  return {eventId: eventRef.id};
+});
+
+/**
+ * Attaches the uploaded poster URL to an owned draft event.
+ */
+exports.updateEventPoster = onCall(async (request) => {
+  const uid = requireAuthenticatedUid(request);
+  const eventId = requireString(request.data, "eventId");
+  const eventPosterUrl = requireString(request.data, "eventPosterUrl");
+
+  if (eventPosterUrl.length > 4096) {
+    throw new HttpsError(
+        "invalid-argument",
+        "eventPosterUrl is too long.",
+    );
+  }
+
+  const eventRef = getFirestore().collection("events").doc(eventId);
+  const eventSnapshot = await eventRef.get();
+
+  if (!eventSnapshot.exists) {
+    throw new HttpsError("not-found", "Event does not exist.");
+  }
+
+  const eventData = eventSnapshot.data();
+  requireOwner(eventData, uid, "event");
+
+  if (eventData.Status !== "draft") {
+    throw new HttpsError(
+        "failed-precondition",
+        "Only a draft event can attach its initial poster this way.",
+    );
+  }
+
+  await eventRef.update({EventPoster: eventPosterUrl});
+
+  return {updated: true};
+});
+
+/**
+ * Updates editable fields on an event owned by the authenticated organizer.
+ */
+exports.updateEvent = onCall(async (request) => {
+  const uid = requireAuthenticatedUid(request);
+  const eventId = requireString(request.data, "eventId");
+  const editableData = parseEditableEventData(request.data);
+  const eventPosterUrl = request.data && request.data.eventPosterUrl;
+
+  if (typeof eventPosterUrl !== "undefined") {
+    if (typeof eventPosterUrl !== "string" ||
+        eventPosterUrl.trim().length === 0 ||
+        eventPosterUrl.length > 4096) {
+      throw new HttpsError(
+          "invalid-argument",
+          "eventPosterUrl must be a valid non-empty string.",
+      );
+    }
+
+    editableData.EventPoster = eventPosterUrl.trim();
+  }
+
+  const eventRef = getFirestore().collection("events").doc(eventId);
+  const eventSnapshot = await eventRef.get();
+
+  if (!eventSnapshot.exists) {
+    throw new HttpsError("not-found", "Event does not exist.");
+  }
+
+  const eventData = eventSnapshot.data();
+  requireOwner(eventData, uid, "event");
+
+  if (eventData.Status !== "draft" && eventData.Status !== "published") {
+    throw new HttpsError(
+        "failed-precondition",
+        "This event cannot currently be edited.",
+    );
+  }
+
+  await eventRef.update(editableData);
+
+  logger.info("Event updated", {
+    eventId,
+    uid,
+  });
+
+  return {updated: true};
+});
+
+/**
+ * Publishes an owned draft after its initial poster has been attached.
+ */
+exports.publishEvent = onCall(async (request) => {
+  const uid = requireAuthenticatedUid(request);
+  const eventId = requireString(request.data, "eventId");
+
+  const eventRef = getFirestore().collection("events").doc(eventId);
+  const eventSnapshot = await eventRef.get();
+
+  if (!eventSnapshot.exists) {
+    throw new HttpsError("not-found", "Event does not exist.");
+  }
+
+  const eventData = eventSnapshot.data();
+  requireOwner(eventData, uid, "event");
+
+  if (eventData.Status !== "draft") {
+    throw new HttpsError(
+        "failed-precondition",
+        "Only a draft event can be published.",
+    );
+  }
+
+  if (typeof eventData.EventPoster !== "string" ||
+      eventData.EventPoster.length === 0) {
+    throw new HttpsError(
+        "failed-precondition",
+        "The event poster must be uploaded before publishing.",
+    );
+  }
+
+  await eventRef.update({Status: "published"});
+
+  logger.info("Event published", {
+    eventId,
+    uid,
+  });
+
+  return {published: true};
+});
+
+/**
+ * Deletes an owned unfinished draft and its poster.
+ */
+exports.deleteDraftEvent = onCall(async (request) => {
+  const uid = requireAuthenticatedUid(request);
+  const eventId = requireString(request.data, "eventId");
+
+  const db = getFirestore();
+  const eventRef = db.collection("events").doc(eventId);
+  const eventSnapshot = await eventRef.get();
+
+  if (!eventSnapshot.exists) {
+    return {deleted: false};
+  }
+
+  const eventData = eventSnapshot.data();
+  requireOwner(eventData, uid, "event");
+
+  if (eventData.Status !== "draft") {
+    throw new HttpsError(
+        "failed-precondition",
+        "Only an unfinished draft can be discarded this way.",
+    );
+  }
+
+  await deleteStorageObjectIfPresent(
+      getStorage().bucket(),
+      `eventPosters/${eventId}.jpg`,
+  );
+
+  await eventRef.delete();
+
+  logger.info("Event draft deleted", {
+    eventId,
+    uid,
+  });
+
+  return {deleted: true};
+});
+
 /**
  * Signs the authenticated attendee up for an event.
  */

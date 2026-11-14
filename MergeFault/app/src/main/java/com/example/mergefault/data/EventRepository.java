@@ -148,137 +148,125 @@ public class EventRepository {
     }
 
     /**
-     * Marks a draft event as ready for attendee discovery.
+     * Marks an owned draft event as ready for attendee discovery through the
+     * trusted callable backend.
      */
     public Task<Void> publishEvent(String eventId) {
-        return eventsRef
-                .document(eventId)
-                .update("Status", STATUS_PUBLISHED);
+        Map<String, Object> data = new HashMap<>();
+        data.put("eventId", eventId);
+
+        return callVoidCommand(
+                "publishEvent",
+                data,
+                "Event publish command failed"
+        );
     }
 
     /**
-     * Creates an unpublished draft event using a generated Firestore ID.
-     * The poster URL is filled in separately after the image upload completes.
+     * Creates an unpublished draft event through the trusted callable backend.
+     * The poster itself is still uploaded directly to Firebase Storage, then its
+     * download URL is attached with updateEventPoster().
      *
      * @param event event data entered by the organizer
      * @return a Task containing the generated event ID
      */
     public Task<String> createDraftEvent(Event event) {
-        DocumentReference eventRef = eventsRef.document();
-        String eventId = eventRef.getId();
+        Map<String, Object> data = new HashMap<>();
+        data.put("location", event.getLocation());
+        data.put("placeId", event.getPlaceId());
+        data.put("dateTimeMillis", event.getDateTime().getTimeInMillis());
+        data.put("attendeeLimit", event.getAttendeeLimit());
+        data.put("eventName", event.getEventName());
+        data.put("description", event.getDescription());
+        data.put("geoLocOn", event.getGeoLocOn());
+        data.put("organizerId", event.getOrganizerId());
 
         return authRepository
                 .getOrCreateUserId()
-                .onSuccessTask(ownerUid -> {
-                    Map<String, Object> data = new HashMap<>();
-                    data.put("Location", event.getLocation());
-                    data.put("PlaceID", event.getPlaceId());
-                    data.put("DateTime", event.getDateTime().getTime());
-                    data.put("AttendeeLimit", event.getAttendeeLimit());
-                    data.put("EventName", event.getEventName());
-                    data.put("Description", event.getDescription());
-                    data.put("GeoLocOn", event.getGeoLocOn());
-                    data.put("OrganizerID", event.getOrganizerId());
-                    data.put("OwnerUid", ownerUid);
-                    data.put("EventPoster", null);
-                    data.put("EventID", eventId);
-                    data.put("Status", STATUS_DRAFT);
+                .onSuccessTask(unused ->
+                        functions
+                                .getHttpsCallable("createDraftEvent")
+                                .call(data)
+                                .continueWith(task -> {
+                                    if (!task.isSuccessful()) {
+                                        Exception error = task.getException();
 
-                    return eventRef
-                            .set(data)
-                            .continueWith(task -> {
-                                if (!task.isSuccessful()) {
-                                    Exception error = task.getException();
+                                        if (error != null) {
+                                            throw error;
+                                        }
 
-                                    if (error != null) {
-                                        throw error;
+                                        throw new IllegalStateException(
+                                                "Event creation command failed"
+                                        );
                                     }
 
-                                    throw new IllegalStateException(
-                                            "Failed to create draft event"
-                                    );
-                                }
+                                    Object rawResult = task.getResult().getData();
 
-                                return eventId;
-                            });
-                });
+                                    if (!(rawResult instanceof Map<?, ?>)) {
+                                        throw new IllegalStateException(
+                                                "Event creation returned invalid data"
+                                        );
+                                    }
+
+                                    Object eventId =
+                                            ((Map<?, ?>) rawResult).get("eventId");
+
+                                    if (!(eventId instanceof String) ||
+                                            ((String) eventId).isEmpty()) {
+                                        throw new IllegalStateException(
+                                                "Event creation returned no event ID"
+                                        );
+                                    }
+
+                                    return (String) eventId;
+                                })
+                );
     }
 
     /**
-     * Stores the Firebase Storage download URL for an event poster.
+     * Stores the Firebase Storage download URL for an owned draft event through
+     * the callable backend.
      */
     public Task<Void> updateEventPoster(
             String eventId,
             Uri eventPosterUrl
     ) {
-        return eventsRef
-                .document(eventId)
-                .update(
-                        "EventPoster",
-                        eventPosterUrl.toString()
-                );
+        Map<String, Object> data = new HashMap<>();
+        data.put("eventId", eventId);
+        data.put("eventPosterUrl", eventPosterUrl.toString());
+
+        return callVoidCommand(
+                "updateEventPoster",
+                data,
+                "Event poster update command failed"
+        );
     }
 
     /**
-     * Updates the editable fields of an existing event in one Firestore write.
-     *
-     * The event's publication status and document ID are intentionally left
-     * unchanged.
+     * Updates editable fields of an owned event through the trusted callable
+     * backend. Ownership, publication state, document ID, and legacy organizer
+     * identity cannot be changed through this command.
      */
     public Task<Void> updateEvent(Event event) {
-        Map<String, Object> data =
-                new HashMap<>();
-
-        data.put(
-                "Location",
-                event.getLocation()
-        );
-
-        data.put(
-                "PlaceID",
-                event.getPlaceId()
-        );
-
-        data.put(
-                "DateTime",
-                event.getDateTime().getTime()
-        );
-
-        data.put(
-                "AttendeeLimit",
-                event.getAttendeeLimit()
-        );
-
-        data.put(
-                "EventName",
-                event.getEventName()
-        );
-
-        data.put(
-                "Description",
-                event.getDescription()
-        );
-
-        data.put(
-                "GeoLocOn",
-                event.getGeoLocOn()
-        );
-
-        data.put(
-                "OrganizerID",
-                event.getOrganizerId()
-        );
+        Map<String, Object> data = new HashMap<>();
+        data.put("eventId", event.getEventID());
+        data.put("location", event.getLocation());
+        data.put("placeId", event.getPlaceId());
+        data.put("dateTimeMillis", event.getDateTime().getTimeInMillis());
+        data.put("attendeeLimit", event.getAttendeeLimit());
+        data.put("eventName", event.getEventName());
+        data.put("description", event.getDescription());
+        data.put("geoLocOn", event.getGeoLocOn());
 
         if (event.getEventPoster() != null) {
-            data.put(
-                    "EventPoster",
-                    event.getEventPoster().toString()
-            );
+            data.put("eventPosterUrl", event.getEventPoster().toString());
         }
 
-        return eventsRef
-                .document(event.getEventID())
-                .update(data);
+        return callVoidCommand(
+                "updateEvent",
+                data,
+                "Event update command failed"
+        );
     }
 
     /**
@@ -334,10 +322,18 @@ public class EventRepository {
     }
 
     /**
-     * Deletes a draft event document that has not been published yet.
+     * Deletes an owned unfinished draft and its uploaded poster through the
+     * trusted callable backend.
      */
     public Task<Void> deleteDraftEvent(String eventId) {
-        return eventsRef.document(eventId).delete();
+        Map<String, Object> data = new HashMap<>();
+        data.put("eventId", eventId);
+
+        return callVoidCommand(
+                "deleteDraftEvent",
+                data,
+                "Draft deletion command failed"
+        );
     }
 
     /**
@@ -637,6 +633,35 @@ public class EventRepository {
 
                                         throw new IllegalStateException(
                                                 "Notification command failed"
+                                        );
+                                    }
+
+                                    return null;
+                                })
+                );
+    }
+
+    private Task<Void> callVoidCommand(
+            String functionName,
+            Map<String, Object> data,
+            String failureMessage
+    ) {
+        return authRepository
+                .getOrCreateUserId()
+                .onSuccessTask(unused ->
+                        functions
+                                .getHttpsCallable(functionName)
+                                .call(data)
+                                .continueWith(task -> {
+                                    if (!task.isSuccessful()) {
+                                        Exception error = task.getException();
+
+                                        if (error != null) {
+                                            throw error;
+                                        }
+
+                                        throw new IllegalStateException(
+                                                failureMessage
                                         );
                                     }
 

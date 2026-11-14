@@ -12,9 +12,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
-import com.example.mergefault.data.EventMediaRepository;
 import com.example.mergefault.data.EventRepository;
-import com.google.android.gms.tasks.Tasks;
 
 /**
  * Allows organizers to choose whether to generate new QR codes or reuse
@@ -32,7 +30,6 @@ public class OrganizerNewOrReuseQR extends AppCompatActivity {
     private Uri selectedImage;
 
     private EventRepository eventRepository;
-    private EventMediaRepository eventMediaRepository;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -50,7 +47,6 @@ public class OrganizerNewOrReuseQR extends AppCompatActivity {
         organizerId = intent.getStringExtra("OrganizerID");
 
         eventRepository = new EventRepository();
-        eventMediaRepository = new EventMediaRepository();
 
         homeButton.setOnClickListener(v ->
                 discardDraftAndOpenHome()
@@ -162,13 +158,11 @@ public class OrganizerNewOrReuseQR extends AppCompatActivity {
     }
 
     /**
-     * Deletes the draft document and its uploaded poster through repositories.
+     * Deletes the unfinished draft and its poster through the trusted backend.
      */
     private void discardDraft(Runnable onComplete) {
-        Tasks.whenAll(
-                        eventRepository.deleteDraftEvent(eventId),
-                        eventMediaRepository.deleteEventPoster(eventId)
-                )
+        eventRepository
+                .deleteDraftEvent(eventId)
                 .addOnCompleteListener(task -> {
                     if (!task.isSuccessful()) {
                         Log.e(
