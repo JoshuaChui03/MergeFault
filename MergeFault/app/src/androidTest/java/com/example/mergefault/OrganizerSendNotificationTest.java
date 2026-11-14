@@ -12,6 +12,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.not;
 
 import android.content.Intent;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
 
@@ -21,6 +22,9 @@ import androidx.test.espresso.intent.rule.IntentsTestRule;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
+import com.google.android.gms.tasks.Tasks;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.FirebaseFirestore;
 
 import org.junit.After;
@@ -44,12 +48,12 @@ public class OrganizerSendNotificationTest {
     private FirebaseFirestore db;
 
     @Before
-    public void setUp() {
+    public void setUp() throws Exception {
         addTestEvent();
     }
 
     @After
-    public void tearDown() {
+    public void tearDown() throws Exception {
         deleteTestEvent();
     }
 
@@ -76,13 +80,10 @@ public class OrganizerSendNotificationTest {
         onView(withId(R.id.eventEditText)).perform(ViewActions.typeText("Test message"));
         Espresso.closeSoftKeyboard();
         onView(withId(R.id.sendButton)).perform(ViewActions.click());
-        try {
-            Thread.sleep(2000); // 2 seconds delay
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
-        onView(withId(R.id.setText))
-                .check(matches(withText("Notification sent successfully.")));
+        waitForText(
+                R.id.setText,
+                "Notification sent successfully."
+        );
 
     }
 
@@ -93,17 +94,26 @@ public class OrganizerSendNotificationTest {
         intent.putExtra("EventId", eventId);
         activityRule.launchActivity(intent);
         onView(withId(R.id.sendButton)).perform(ViewActions.click());
-        try {
-            Thread.sleep(2000); // 2 seconds delay
-        } catch (InterruptedException e) {
-            e.printStackTrace();
-        }
         onView(withId(R.id.setText))
                 .check(matches(withText("Please enter all required fields.")));
     }
 
     // Method to add a test event to Firestore
-    private void addTestEvent() {
+    private void addTestEvent() throws Exception {
+        FirebaseAuth auth = FirebaseAuth.getInstance();
+        FirebaseUser user = auth.getCurrentUser();
+
+        if (user == null) {
+            Tasks.await(auth.signInAnonymously());
+            user = auth.getCurrentUser();
+        }
+
+        if (user == null) {
+            throw new IllegalStateException(
+                    "Failed to establish test Firebase Auth user"
+            );
+        }
+
         db = FirebaseFirestore.getInstance();
         Map<String, Object> event = new HashMap<>();
         event.put("EventName", "Test Name");
@@ -114,19 +124,47 @@ public class OrganizerSendNotificationTest {
         event.put("GeoLocOn", true);
         event.put("Location", "Test Location");
         event.put("OrganizerID", "ID");
+        event.put("OwnerUid", user.getUid());
+        event.put("Status", "published");
         event.put("AttendeeLimit", 20);
-        db.collection("events").document("1234567890").set(event)
-                .addOnSuccessListener(documentReference -> Log.d("Success", "Test Event Added"))
-                .addOnFailureListener(e -> {
-                    Log.d("Failure", "Test Event not Added");
-                    Log.d("Error", e.toString());
-                });
+
+        Tasks.await(
+                db.collection("events")
+                        .document("1234567890")
+                        .set(event)
+        );
     }
 
     // Method to delete the test event from Firestore
-    private void deleteTestEvent() {
-        db.collection("events").document("1234567890").delete()
-                .addOnSuccessListener(aVoid -> Log.d("Success", "Test Event Deleted"))
-                .addOnFailureListener(e -> Log.d("Failure", "Failed to delete test event: " + e));
+    private void deleteTestEvent() throws Exception {
+        Tasks.await(
+                db.collection("events")
+                        .document("1234567890")
+                        .delete()
+        );
+    }
+
+    private void waitForText(int viewId, String expectedText) {
+        long deadline = SystemClock.uptimeMillis() + 10000;
+        AssertionError lastError = null;
+
+        while (SystemClock.uptimeMillis() < deadline) {
+            try {
+                onView(withId(viewId))
+                        .check(matches(withText(expectedText)));
+                return;
+            } catch (AssertionError error) {
+                lastError = error;
+                SystemClock.sleep(100);
+            }
+        }
+
+        if (lastError != null) {
+            throw lastError;
+        }
+
+        throw new AssertionError(
+                "Timed out waiting for text: " + expectedText
+        );
     }
 }

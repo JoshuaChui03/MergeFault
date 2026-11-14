@@ -3,6 +3,7 @@ const logger = require("firebase-functions/logger");
 
 const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 const {getStorage} = require("firebase-admin/storage");
+const {getMessaging} = require("firebase-admin/messaging");
 
 /**
  * Returns the authenticated Firebase UID for a callable request.
@@ -58,17 +59,26 @@ function requireOwner(data, uid, description) {
 }
 
 /**
- * Ensures an event can currently accept attendee actions.
+ * Ensures an event is published.
  *
  * @param {Object} eventData
  */
-function requireActivePublishedEvent(eventData) {
+function requirePublishedEvent(eventData) {
   if (!eventData || eventData.Status !== "published") {
     throw new HttpsError(
         "failed-precondition",
         "This event is not currently published.",
     );
   }
+}
+
+/**
+ * Ensures an event can currently accept attendee actions.
+ *
+ * @param {Object} eventData
+ */
+function requireActivePublishedEvent(eventData) {
+  requirePublishedEvent(eventData);
 
   const dateTime = eventData.DateTime;
   const eventTime = dateTime && typeof dateTime.toMillis === "function" ?
@@ -241,6 +251,60 @@ exports.checkInToEvent = onCall(async (request) => {
   });
 
   return {checkedIn};
+});
+
+/**
+ * Sends an organizer-authored notification to attendees of an owned event.
+ */
+exports.sendEventNotification = onCall(async (request) => {
+  const uid = requireAuthenticatedUid(request);
+  const eventId = requireString(request.data, "eventId");
+  const message = requireString(request.data, "message");
+
+  if (message.length > 500) {
+    throw new HttpsError(
+        "invalid-argument",
+        "message must be 500 characters or fewer.",
+    );
+  }
+
+  const eventSnapshot = await getFirestore()
+      .collection("events")
+      .doc(eventId)
+      .get();
+
+  if (!eventSnapshot.exists) {
+    throw new HttpsError("not-found", "Event does not exist.");
+  }
+
+  const eventData = eventSnapshot.data();
+  requireOwner(eventData, uid, "event");
+  requirePublishedEvent(eventData);
+
+  const eventName =
+    eventData.EventName ||
+    eventData.eventName ||
+    eventData.name ||
+    "Lotus Events";
+
+  const notification = {
+    topic: eventId,
+    notification: {
+      title: eventName,
+      body: message,
+    },
+  };
+
+  const messageId = await getMessaging().send(notification);
+
+  logger.info("Attendee event notification sent", {
+    eventId,
+    uid,
+    topic: eventId,
+    messageId,
+  });
+
+  return {sent: true};
 });
 
 /**

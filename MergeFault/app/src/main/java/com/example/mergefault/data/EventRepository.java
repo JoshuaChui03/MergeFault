@@ -603,32 +603,46 @@ public class EventRepository {
     }
 
     /**
-     * Creates a request for the backend to send an event notification to
-     * attendees.
+     * Sends an organizer-authored event notification through the trusted
+     * callable backend.
      *
-     * The Cloud Function listening to this subcollection loads the event name
-     * and sends the actual FCM notification.
+     * The backend verifies that the authenticated Firebase user owns the
+     * event before sending FCM to the event topic.
      *
      * @param eventId Firestore document ID of the event
      * @param message notification body entered by the organizer
-     * @return task containing the newly created request document
+     * @return task that completes after the backend sends the notification
      */
-    public Task<DocumentReference> createNotificationRequest(
+    public Task<Void> sendEventNotification(
             String eventId,
             String message
     ) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("eventId", eventId);
+        data.put("message", message);
+
         return authRepository
                 .getOrCreateUserId()
-                .onSuccessTask(ownerUid -> {
-                    Map<String, Object> data = new HashMap<>();
-                    data.put("message", message);
-                    data.put("OwnerUid", ownerUid);
+                .onSuccessTask(unused ->
+                        functions
+                                .getHttpsCallable("sendEventNotification")
+                                .call(data)
+                                .continueWith(task -> {
+                                    if (!task.isSuccessful()) {
+                                        Exception error = task.getException();
 
-                    return eventsRef
-                            .document(eventId)
-                            .collection("notificationRequests")
-                            .add(data);
-                });
+                                        if (error != null) {
+                                            throw error;
+                                        }
+
+                                        throw new IllegalStateException(
+                                                "Notification command failed"
+                                        );
+                                    }
+
+                                    return null;
+                                })
+                );
     }
 
     /**

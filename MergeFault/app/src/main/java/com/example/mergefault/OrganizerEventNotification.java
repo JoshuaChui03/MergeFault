@@ -14,8 +14,8 @@ import com.example.mergefault.data.EventRepository;
 /**
  * Activity responsible for sending notifications to participants of an event.
  *
- * The activity creates a notification request through EventRepository.
- * A backend Cloud Function then loads the event name and sends the actual
+ * The activity sends an authenticated notification command through
+ * EventRepository. The backend verifies event ownership and sends the actual
  * Firebase Cloud Messaging notification.
  */
 public class OrganizerEventNotification extends AppCompatActivity {
@@ -92,10 +92,10 @@ public class OrganizerEventNotification extends AppCompatActivity {
     }
 
     /**
-     * Creates a notification request under the event.
+     * Sends an event notification through the trusted callable backend.
      *
-     * The backend Cloud Function loads the event name and sends the actual
-     * FCM notification.
+     * The backend verifies that the authenticated user owns the event before
+     * sending the FCM notification.
      *
      * @param message  notification body entered by the organizer
      * @param eventId  Firestore document ID of the event
@@ -107,11 +107,11 @@ public class OrganizerEventNotification extends AppCompatActivity {
             EditText msgInput
     ) {
         eventRepository
-                .createNotificationRequest(
+                .sendEventNotification(
                         eventId,
                         message
                 )
-                .addOnSuccessListener(documentReference -> {
+                .addOnSuccessListener(unused -> {
                     msgInput.setText("");
 
                     setText.setVisibility(View.VISIBLE);
@@ -121,8 +121,7 @@ public class OrganizerEventNotification extends AppCompatActivity {
 
                     Log.d(
                             "Notification",
-                            "Notification request created: "
-                                    + documentReference.getId()
+                            "Event notification sent successfully"
                     );
                 })
                 .addOnFailureListener(error -> {
@@ -133,7 +132,7 @@ public class OrganizerEventNotification extends AppCompatActivity {
 
                     Log.e(
                             "Notification",
-                            "Failed to create notification request",
+                            "Failed to send event notification",
                             error
                     );
                 });

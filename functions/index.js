@@ -22,6 +22,7 @@ exports.signUpForEvent = eventCommands.signUpForEvent;
 exports.withdrawFromEvent = eventCommands.withdrawFromEvent;
 exports.checkInToEvent = eventCommands.checkInToEvent;
 exports.deleteEvent = eventCommands.deleteEvent;
+exports.sendEventNotification = eventCommands.sendEventNotification;
 
 exports.notifyOrganizerOnSignup = onDocumentCreated(
     "events/{eventId}/attendees/{attendeeId}",
@@ -159,84 +160,6 @@ exports.notifyOrganizerOnCheckIn = onDocumentUpdated(
         logger.error("Failed to send organizer check-in notification", {
           eventId,
           attendeeId,
-          error: error.message,
-        });
-
-        throw error;
-      }
-    },
-);
-
-exports.notifyAttendeesFromOrganizerRequest = onDocumentCreated(
-    "events/{eventId}/notificationRequests/{requestId}",
-    async (event) => {
-      const eventId = event.params.eventId;
-      const requestId = event.params.requestId;
-
-      const requestData = event.data.data();
-      const message =
-            typeof requestData.message === "string" ?
-                requestData.message.trim() :
-                "";
-
-      if (!message) {
-        logger.warn("Notification request has no message", {
-          eventId,
-          requestId,
-        });
-        return;
-      }
-
-      if (message.length > 500) {
-        logger.warn("Notification request message is too long", {
-          eventId,
-          requestId,
-        });
-        return;
-      }
-
-      try {
-        const eventSnapshot = await getFirestore()
-            .collection("events")
-            .doc(eventId)
-            .get();
-
-        if (!eventSnapshot.exists) {
-          logger.warn("Event does not exist", {
-            eventId,
-            requestId,
-          });
-          return;
-        }
-
-        const eventData = eventSnapshot.data();
-
-        const eventName =
-                eventData.EventName ||
-                eventData.eventName ||
-                eventData.name ||
-                "Lotus Events";
-
-        const notification = {
-          topic: eventId,
-          notification: {
-            title: eventName,
-            body: message,
-          },
-        };
-
-        const messageId = await getMessaging().send(notification);
-
-        logger.info("Attendee notification sent", {
-          eventId,
-          requestId,
-          topic: eventId,
-          messageId,
-        });
-      } catch (error) {
-        logger.error("Failed to send attendee notification", {
-          eventId,
-          requestId,
           error: error.message,
         });
 
