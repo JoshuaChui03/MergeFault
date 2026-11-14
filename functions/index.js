@@ -17,12 +17,14 @@ setGlobalOptions({
 });
 
 const eventCommands = require("./eventCommands");
+const attendeeCommands = require("./attendeeCommands");
 
 exports.signUpForEvent = eventCommands.signUpForEvent;
 exports.withdrawFromEvent = eventCommands.withdrawFromEvent;
 exports.checkInToEvent = eventCommands.checkInToEvent;
 exports.deleteEvent = eventCommands.deleteEvent;
 exports.sendEventNotification = eventCommands.sendEventNotification;
+exports.deleteAttendee = attendeeCommands.deleteAttendee;
 
 exports.notifyOrganizerOnSignup = onDocumentCreated(
     "events/{eventId}/attendees/{attendeeId}",

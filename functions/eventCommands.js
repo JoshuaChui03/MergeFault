@@ -129,6 +129,14 @@ exports.signUpForEvent = onCall(async (request) => {
     const attendeeData = attendeeSnapshot.data();
 
     requireOwner(attendeeData, uid, "attendee profile");
+
+    if (attendeeData.DeletionPending === true) {
+      throw new HttpsError(
+          "failed-precondition",
+          "This attendee profile is being deleted.",
+      );
+    }
+
     requireActivePublishedEvent(eventData);
 
     if (membershipSnapshot.exists) {

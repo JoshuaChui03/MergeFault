@@ -135,7 +135,7 @@ public class AdminManageProfiles extends AppCompatActivity{
      */
     private void deleteAttendee(Attendee attendee) {
         attendeeRepository
-                .deleteAttendee(attendee.getAttendeeId())
+                .deleteAttendeeForAdminDebug(attendee.getAttendeeId())
                 .addOnSuccessListener(unused -> {
                     Toast.makeText(
                             AdminManageProfiles.this,
