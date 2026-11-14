@@ -21,6 +21,7 @@ const eventCommands = require("./eventCommands");
 exports.signUpForEvent = eventCommands.signUpForEvent;
 exports.withdrawFromEvent = eventCommands.withdrawFromEvent;
 exports.checkInToEvent = eventCommands.checkInToEvent;
+exports.deleteEvent = eventCommands.deleteEvent;
 
 exports.notifyOrganizerOnSignup = onDocumentCreated(
     "events/{eventId}/attendees/{attendeeId}",

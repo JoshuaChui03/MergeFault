@@ -2,6 +2,7 @@ const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const logger = require("firebase-functions/logger");
 
 const {FieldValue, getFirestore} = require("firebase-admin/firestore");
+const {getStorage} = require("firebase-admin/storage");
 
 /**
  * Returns the authenticated Firebase UID for a callable request.
@@ -240,4 +241,118 @@ exports.checkInToEvent = onCall(async (request) => {
   });
 
   return {checkedIn};
+});
+
+/**
+ * Deletes every document in a subcollection in batches small enough to stay
+ * below Firestore's per-batch write limit.
+ *
+ * @param {FirebaseFirestore.Firestore} db
+ * @param {FirebaseFirestore.CollectionReference} collectionRef
+ */
+async function deleteCollectionDocuments(db, collectionRef) {
+  const batchSize = 400;
+
+  let snapshot = await collectionRef.limit(batchSize).get();
+
+  while (!snapshot.empty) {
+    const batch = db.batch();
+    snapshot.docs.forEach((document) => batch.delete(document.ref));
+    await batch.commit();
+
+    snapshot = await collectionRef.limit(batchSize).get();
+  }
+}
+
+/**
+ * Deletes a Storage object while treating an already-missing object as clean.
+ *
+ * @param {Object} bucket
+ * @param {string} objectPath
+ */
+async function deleteStorageObjectIfPresent(bucket, objectPath) {
+  try {
+    await bucket.file(objectPath).delete();
+  } catch (error) {
+    if (error && (error.code === 404 || error.code === "404")) {
+      return;
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * Deletes an event and all of its application-owned data.
+ *
+ * Normal callers must own the event. The debug admin override exists only for
+ * the local Emulator Suite so the portfolio's debug-only admin tooling can
+ * still demonstrate deleting arbitrary events without creating a production
+ * admin role.
+ */
+exports.deleteEvent = onCall(async (request) => {
+  const uid = requireAuthenticatedUid(request);
+  const eventId = requireString(request.data, "eventId");
+  const debugAdminOverride =
+    request.data && request.data.debugAdminOverride === true;
+
+  const db = getFirestore();
+  const eventRef = db.collection("events").doc(eventId);
+  const eventSnapshot = await eventRef.get();
+
+  if (!eventSnapshot.exists) {
+    return {deleted: false};
+  }
+
+  if (debugAdminOverride) {
+    if (!process.env.FIRESTORE_EMULATOR_HOST) {
+      throw new HttpsError(
+          "permission-denied",
+          "The admin override is available only in the local emulator.",
+      );
+    }
+  } else {
+    requireOwner(eventSnapshot.data(), uid, "event");
+  }
+
+  // Stop new attendee commands from succeeding while cleanup is underway.
+  await eventRef.update({Status: "deleting"});
+
+  await Promise.all([
+    deleteCollectionDocuments(
+        db,
+        eventRef.collection("attendees"),
+    ),
+    deleteCollectionDocuments(
+        db,
+        eventRef.collection("notificationRequests"),
+    ),
+  ]);
+
+  const bucket = getStorage().bucket();
+
+  await Promise.all([
+    deleteStorageObjectIfPresent(
+        bucket,
+        `eventPosters/${eventId}.jpg`,
+    ),
+    deleteStorageObjectIfPresent(
+        bucket,
+        `QRCodes/CheckIn/${eventId}.png`,
+    ),
+    deleteStorageObjectIfPresent(
+        bucket,
+        `QRCodes/Promotion/${eventId}.png`,
+    ),
+  ]);
+
+  await eventRef.delete();
+
+  logger.info("Event deletion command completed", {
+    eventId,
+    uid,
+    debugAdminOverride,
+  });
+
+  return {deleted: true};
 });

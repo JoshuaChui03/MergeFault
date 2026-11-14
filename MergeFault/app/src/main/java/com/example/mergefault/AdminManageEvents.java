@@ -61,7 +61,7 @@ public class AdminManageEvents extends AppCompatActivity{
                                     currentTime.before(event.getDateTime().getTime())) {
                                 eventDataList.add(event);
                             } else {
-                                eventRepository.deleteEvent(event.getEventID())
+                                eventRepository.deleteEventForAdminDebug(event.getEventID())
                                         .addOnFailureListener(e ->
                                                 Log.e(
                                                         "Firestore",
@@ -101,7 +101,7 @@ public class AdminManageEvents extends AppCompatActivity{
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Delete", (dialog, which) ->
                                 eventRepository
-                                        .deleteEvent(selectedEvent.getEventID())
+                                        .deleteEventForAdminDebug(selectedEvent.getEventID())
                                         .addOnFailureListener(e ->
                                                 Log.e(
                                                         "Firestore",

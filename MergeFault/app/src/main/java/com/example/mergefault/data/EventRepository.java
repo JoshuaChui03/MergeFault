@@ -10,14 +10,9 @@ import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
-import com.google.firebase.firestore.QueryDocumentSnapshot;
 import com.google.firebase.firestore.WriteBatch;
-import com.google.firebase.firestore.QuerySnapshot;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.functions.FirebaseFunctions;
-import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.StorageException;
-import com.google.firebase.storage.StorageReference;
 
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -44,14 +39,12 @@ public class EventRepository {
     public static final String STATUS_PUBLISHED = "published";
 
     private final CollectionReference eventsRef;
-    private final FirebaseStorage storage;
     private final AuthRepository authRepository;
     private final FirebaseFunctions functions;
 
     public EventRepository() {
         db = FirebaseFirestore.getInstance();
         eventsRef = db.collection("events");
-        storage = FirebaseStorage.getInstance();
         authRepository = new AuthRepository();
         functions = FirebaseFunctions.getInstance();
     }
@@ -639,129 +632,60 @@ public class EventRepository {
     }
 
     /**
-     * Deletes an event and the application data associated with it.
+     * Deletes an organizer-owned event through the trusted callable backend.
      *
-     * This includes attendee documents under the event, notification requests,
-     * the event poster, both QR codes, and finally the event document itself.
-     *
-     * Attendee profile documents are intentionally not mutated here. They are
-     * private user-owned records, so an organizer must not edit another user's
-     * signedInEvents list during event cleanup.
+     * The backend verifies OwnerUid, prevents new attendee actions while
+     * cleanup runs, removes event subcollections and Storage media, and then
+     * deletes the event document. Membership deletion triggers clean each
+     * attendee's private signedInEvents reference separately.
      *
      * @param eventId Firestore document ID of the event to delete
-     * @return a Task that completes when the full deletion has finished
+     * @return a Task that completes after backend deletion succeeds
      */
     public Task<Void> deleteEvent(String eventId) {
-        DocumentReference eventRef =
-                eventsRef.document(eventId);
-
-        CollectionReference eventAttendeesRef =
-                eventRef.collection("attendees");
-
-        CollectionReference notificationRequestsRef =
-                eventRef.collection("notificationRequests");
-
-        Task<QuerySnapshot> eventAttendeesTask =
-                eventAttendeesRef.get();
-
-        Task<QuerySnapshot> notificationRequestsTask =
-                notificationRequestsRef.get();
-
-        return Tasks.whenAll(
-                        eventAttendeesTask,
-                        notificationRequestsTask
-                )
-                .onSuccessTask(unused -> {
-                    List<Task<?>> deletionTasks = new ArrayList<>();
-
-                    for (QueryDocumentSnapshot attendee :
-                            eventAttendeesTask.getResult()) {
-                        deletionTasks.add(
-                                attendee.getReference().delete()
-                        );
-                    }
-
-                    for (QueryDocumentSnapshot request :
-                            notificationRequestsTask.getResult()) {
-                        deletionTasks.add(
-                                request.getReference().delete()
-                        );
-                    }
-
-                    deletionTasks.add(
-                            deleteStorageFileIfPresent(
-                                    storage.getReference()
-                                            .child(
-                                                    "eventPosters/" +
-                                                    eventId +
-                                                    ".jpg"
-                                            )
-                            )
-                    );
-
-                    deletionTasks.add(
-                            deleteStorageFileIfPresent(
-                                    storage.getReference()
-                                            .child("QRCodes")
-                                            .child(
-                                                    "CheckIn/" +
-                                                    eventId +
-                                                    ".png"
-                                            )
-                            )
-                    );
-
-                    deletionTasks.add(
-                            deleteStorageFileIfPresent(
-                                    storage.getReference()
-                                            .child("QRCodes")
-                                            .child(
-                                                    "Promotion/" +
-                                                    eventId +
-                                                    ".png"
-                                            )
-                            )
-                    );
-
-                    return Tasks.whenAll(deletionTasks);
-                })
-                .onSuccessTask(unused -> eventRef.delete());
+        return callDeleteEvent(eventId, false);
     }
 
     /**
-     * Deletes a Firebase Storage object while treating an already-missing
-     * object as successfully deleted.
+     * Local-emulator-only deletion path for the debug admin demo.
+     *
+     * The backend rejects this override outside the Firestore emulator, so the
+     * production release cannot use it to bypass event ownership.
      */
-    private Task<Void> deleteStorageFileIfPresent(
-            StorageReference reference
-    ) {
-        return reference.delete()
-                .continueWithTask(task -> {
-                    if (task.isSuccessful()) {
-                        return Tasks.forResult(null);
-                    }
-
-                    Exception exception = task.getException();
-
-                    if (exception instanceof StorageException) {
-                        StorageException storageException =
-                                (StorageException) exception;
-
-                        if (storageException.getErrorCode() ==
-                                StorageException.ERROR_OBJECT_NOT_FOUND) {
-                            return Tasks.forResult(null);
-                        }
-                    }
-
-                    if (exception != null) {
-                        return Tasks.forException(exception);
-                    }
-
-                    return Tasks.forException(
-                            new IllegalStateException(
-                                    "Failed to delete storage object"
-                            )
-                    );
-                });
+    public Task<Void> deleteEventForAdminDebug(String eventId) {
+        return callDeleteEvent(eventId, true);
     }
+
+    private Task<Void> callDeleteEvent(
+            String eventId,
+            boolean debugAdminOverride
+    ) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("eventId", eventId);
+        data.put("debugAdminOverride", debugAdminOverride);
+
+        return authRepository
+                .getOrCreateUserId()
+                .onSuccessTask(unused ->
+                        functions
+                                .getHttpsCallable("deleteEvent")
+                                .call(data)
+                                .continueWith(task -> {
+                                    if (!task.isSuccessful()) {
+                                        Exception error = task.getException();
+
+                                        if (error != null) {
+                                            throw error;
+                                        }
+
+                                        throw new IllegalStateException(
+                                                "Event deletion command failed"
+                                        );
+                                    }
+
+                                    return null;
+                                })
+                );
+    }
+
 }
