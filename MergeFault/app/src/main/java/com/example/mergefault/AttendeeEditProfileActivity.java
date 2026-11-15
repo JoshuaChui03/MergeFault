@@ -345,7 +345,9 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         geoLocChecked = geoLocSwitch.isChecked();
         notifChecked = notifSwitch.isChecked();
 
-        if (attendeeId == null) {
+        boolean creatingNewProfile = attendeeId == null;
+
+        if (creatingNewProfile) {
             attendeeId = attendeeRepository.createAttendeeId();
         }
 
@@ -363,6 +365,11 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
             return;
         }
 
+        if (creatingNewProfile) {
+            saveNewProfileWithLocalImage(url + name);
+            return;
+        }
+
         attendeeRepository
                 .uploadProfileImage(attendeeId, imageUri)
                 .addOnSuccessListener(this::saveProfileWithImageUrl)
@@ -371,6 +378,65 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                     Toast.makeText(
                             getApplicationContext(),
                             "Could not upload profile picture",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                });
+    }
+
+    /**
+     * Creates the owned attendee document before uploading a first custom
+     * profile image. This gives Storage security rules a Firestore OwnerUid
+     * record to authorize against during the upload.
+     *
+     * If the custom image upload fails, the attendee profile remains valid
+     * with the generated fallback avatar instead of leaving an unowned Storage
+     * write or an unusable local profile.
+     */
+    private void saveNewProfileWithLocalImage(String fallbackProfileImageUrl) {
+        attendeeRepository
+                .saveProfile(
+                        attendeeId,
+                        name,
+                        phonenumber,
+                        email,
+                        geoLocChecked,
+                        notifChecked,
+                        fallbackProfileImageUrl
+                )
+                .addOnSuccessListener(unused ->
+                        attendeeRepository
+                                .uploadProfileImage(attendeeId, imageUri)
+                                .addOnSuccessListener(this::saveProfileWithImageUrl)
+                                .addOnFailureListener(error -> {
+                                    Log.e(
+                                            "ProfileImage",
+                                            "Failed to upload first profile image",
+                                            error
+                                    );
+
+                                    imageUri = Uri.parse(fallbackProfileImageUrl);
+
+                                    saveProfileData(
+                                            getApplicationContext(),
+                                            name,
+                                            email,
+                                            imageUri,
+                                            phonenumber,
+                                            geoLocChecked,
+                                            notifChecked,
+                                            attendeeId
+                                    );
+                                })
+                )
+                .addOnFailureListener(error -> {
+                    Log.e(
+                            "Profile",
+                            "Failed to create attendee profile before image upload",
+                            error
+                    );
+                    Toast.makeText(
+                            getApplicationContext(),
+                            "Could not save profile",
                             Toast.LENGTH_SHORT
                     ).show();
                 });
