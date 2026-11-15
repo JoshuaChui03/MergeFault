@@ -93,6 +93,11 @@ public class OrganizerNewOrReuseQR extends AppCompatActivity {
                     eventId
             );
 
+            reuseIntent.putExtra(
+                    "OrganizerID",
+                    organizerId
+            );
+
             startActivity(reuseIntent);
             finish();
         });

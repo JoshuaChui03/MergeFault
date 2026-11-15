@@ -5,11 +5,8 @@ import android.net.Uri;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.storage.FirebaseStorage;
-import com.google.firebase.storage.ListResult;
 import com.google.firebase.storage.StorageReference;
 
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Repository for event-related files stored in Firebase Storage.
@@ -90,38 +87,6 @@ public class EventMediaRepository {
     public Task<byte[]> getPromotionQrBytes(String eventId) {
         return promotionQrReference(eventId)
                 .getBytes(MAX_QR_CODE_SIZE_BYTES);
-    }
-
-    /**
-     * Lists event IDs that still have reusable check-in QR images.
-     */
-    public Task<List<String>> listCheckInQrEventIds() {
-        return checkInQrDirectory()
-                .listAll()
-                .continueWith(task -> {
-                    if (!task.isSuccessful()) {
-                        throw task.getException();
-                    }
-
-                    ListResult result = task.getResult();
-                    List<String> eventIds = new ArrayList<>();
-
-                    for (StorageReference item : result.getItems()) {
-                        String fileName = item.getName();
-                        int extensionIndex = fileName.lastIndexOf('.');
-
-                        if (extensionIndex > 0) {
-                            eventIds.add(
-                                    fileName.substring(
-                                            0,
-                                            extensionIndex
-                                    )
-                            );
-                        }
-                    }
-
-                    return eventIds;
-                });
     }
 
     /**

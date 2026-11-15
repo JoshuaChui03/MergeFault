@@ -6,11 +6,9 @@ import com.example.mergefault.Event;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
-import com.google.firebase.firestore.WriteBatch;
 import com.google.firebase.firestore.ListenerRegistration;
 import com.google.firebase.functions.FirebaseFunctions;
 
@@ -270,55 +268,124 @@ public class EventRepository {
     }
 
     /**
-     * Replaces a draft event with a published event that reuses an existing QR
-     * code ID. The replacement write and draft deletion are committed atomically.
+     * Returns QR-code event IDs that are safe to reserve for reuse.
      *
-     * @param draftEventId Firestore document ID of the temporary draft event
-     * @param reusedEveontId Firestore document ID encoded in the QR code being reused
-     * @param eventPosterUrl download URL of the poster uploaded for the reused event ID
-     * @return a Task that completes when the replacement and draft deletion commit
+     * The backend performs the Storage listing and Firestore existence checks so
+     * the Android client does not need broad Storage-list permission.
      */
-    public Task<Void> replaceDraftWithReusedQr(
+    public Task<List<String>> listReusableQrIds(String draftEventId) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("draftEventId", draftEventId);
+
+        return authRepository
+                .getOrCreateUserId()
+                .onSuccessTask(unused ->
+                        functions
+                                .getHttpsCallable("listReusableQrIds")
+                                .call(data)
+                                .continueWith(task -> {
+                                    if (!task.isSuccessful()) {
+                                        Exception error = task.getException();
+
+                                        if (error != null) {
+                                            throw error;
+                                        }
+
+                                        throw new IllegalStateException(
+                                                "Reusable QR lookup failed"
+                                        );
+                                    }
+
+                                    Object rawResult = task.getResult().getData();
+
+                                    if (!(rawResult instanceof Map<?, ?>)) {
+                                        throw new IllegalStateException(
+                                                "Reusable QR lookup returned invalid data"
+                                        );
+                                    }
+
+                                    Object rawEventIds =
+                                            ((Map<?, ?>) rawResult).get("eventIds");
+
+                                    if (!(rawEventIds instanceof List<?>)) {
+                                        throw new IllegalStateException(
+                                                "Reusable QR lookup returned no event IDs"
+                                        );
+                                    }
+
+                                    List<String> eventIds = new ArrayList<>();
+
+                                    for (Object rawEventId : (List<?>) rawEventIds) {
+                                        if (rawEventId instanceof String) {
+                                            eventIds.add((String) rawEventId);
+                                        }
+                                    }
+
+                                    return eventIds;
+                                })
+                );
+    }
+
+    /**
+     * Reserves an existing QR-code event ID for an owned draft.
+     *
+     * The backend creates an owned reuse_pending event document before Android
+     * uploads the poster under the reused ID. This gives future Storage rules a
+     * concrete OwnerUid document to authorize against.
+     */
+    public Task<Void> prepareQrReuse(
+            String draftEventId,
+            String reusedEventId
+    ) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("draftEventId", draftEventId);
+        data.put("reusedEventId", reusedEventId);
+
+        return callVoidCommand(
+                "prepareQrReuse",
+                data,
+                "QR reuse preparation failed"
+        );
+    }
+
+    /**
+     * Publishes a prepared reused-QR event and removes the temporary source
+     * draft through the trusted backend.
+     */
+    public Task<Void> finalizeQrReuse(
             String draftEventId,
             String reusedEventId,
             Uri eventPosterUrl
     ) {
-        DocumentReference draftEventRef =
-                eventsRef.document(draftEventId);
+        Map<String, Object> data = new HashMap<>();
+        data.put("draftEventId", draftEventId);
+        data.put("reusedEventId", reusedEventId);
+        data.put("eventPosterUrl", eventPosterUrl.toString());
 
-        DocumentReference reusedEventRef =
-                eventsRef.document(reusedEventId);
+        return callVoidCommand(
+                "finalizeQrReuse",
+                data,
+                "QR reuse finalization failed"
+        );
+    }
 
-        return draftEventRef
-                .get()
-                .onSuccessTask(document -> {
-                    if (!document.exists()) {
-                        return Tasks.forException(
-                                new IllegalStateException(
-                                        "Draft event no longer exists"
-                                )
-                        );
-                    }
+    /**
+     * Removes a reuse_pending reservation and any partially uploaded poster.
+     * The original draft remains available for another attempt.
+     */
+    public Task<Void> cancelQrReuse(
+            String draftEventId,
+            String reusedEventId
+    ) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("draftEventId", draftEventId);
+        data.put("reusedEventId", reusedEventId);
 
-                    Map<String, Object> data = new HashMap<>();
-                    data.put("EventPoster", eventPosterUrl.toString());
-                    data.put("Location", document.get("Location"));
-                    data.put("PlaceID", document.get("PlaceID"));
-                    data.put("DateTime", document.get("DateTime"));
-                    data.put("AttendeeLimit", document.get("AttendeeLimit"));
-                    data.put("EventName", document.get("EventName"));
-                    data.put("Description", document.get("Description"));
-                    data.put("GeoLocOn", document.get("GeoLocOn"));
-                    data.put("OrganizerID", document.get("OrganizerID"));
-                    data.put("OwnerUid", document.get("OwnerUid"));
-                    data.put("EventID", reusedEventId);
-                    data.put("Status", STATUS_PUBLISHED);
-
-                    WriteBatch batch = db.batch();
-                    batch.set(reusedEventRef, data);
-                    batch.delete(draftEventRef);
-                    return batch.commit();
-                });
+        return callVoidCommand(
+                "cancelQrReuse",
+                data,
+                "QR reuse cancellation failed"
+        );
     }
 
     /**
@@ -674,9 +741,9 @@ public class EventRepository {
      * Deletes an organizer-owned event through the trusted callable backend.
      *
      * The backend verifies OwnerUid, prevents new attendee actions while
-     * cleanup runs, removes event subcollections and Storage media, and then
-     * deletes the event document. Membership deletion triggers clean each
-     * attendee's private signedInEvents reference separately.
+     * cleanup runs, removes event-specific data, and preserves a complete QR
+     * pair in the owner's reusable QR pool. Membership deletion triggers clean
+     * each attendee's private signedInEvents reference separately.
      *
      * @param eventId Firestore document ID of the event to delete
      * @return a Task that completes after backend deletion succeeds

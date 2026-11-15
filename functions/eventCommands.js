@@ -404,6 +404,356 @@ exports.deleteDraftEvent = onCall(async (request) => {
 });
 
 /**
+ * Lists reusable QR-code IDs owned by the authenticated organizer.
+ *
+ * Reusable QR pairs are registered when an event is deleted. Keeping a small
+ * ownership document avoids exposing broad Storage listing to Android and
+ * prevents one organizer from claiming another organizer's orphaned QR pair.
+ */
+exports.listReusableQrIds = onCall(async (request) => {
+  const uid = requireAuthenticatedUid(request);
+  const draftEventId = requireString(request.data, "draftEventId");
+
+  const db = getFirestore();
+  const bucket = getStorage().bucket();
+  const draftSnapshot = await db.collection("events").doc(draftEventId).get();
+
+  if (!draftSnapshot.exists) {
+    throw new HttpsError("not-found", "Draft event does not exist.");
+  }
+
+  const draftData = draftSnapshot.data();
+  requireOwner(draftData, uid, "draft event");
+
+  if (draftData.Status !== "draft") {
+    throw new HttpsError(
+        "failed-precondition",
+        "Only an unfinished draft can reuse QR codes.",
+    );
+  }
+
+  const reusableSnapshot = await db
+      .collection("reusableQrCodes")
+      .where("OwnerUid", "==", uid)
+      .get();
+
+  const reusableIds = [];
+
+  await Promise.all(reusableSnapshot.docs.map(async (document) => {
+    const data = document.data();
+    const available = data.Status === "available";
+    const callerReservation = data.Status === "reserved" &&
+      data.ReservedByDraftId === draftEventId;
+
+    if (!available && !callerReservation) {
+      return;
+    }
+
+    const eventId = document.id;
+    const [checkInExistsResult, promotionExistsResult] = await Promise.all([
+      bucket.file(`QRCodes/CheckIn/${eventId}.png`).exists(),
+      bucket.file(`QRCodes/Promotion/${eventId}.png`).exists(),
+    ]);
+
+    if (checkInExistsResult[0] && promotionExistsResult[0]) {
+      reusableIds.push(eventId);
+    }
+  }));
+
+  reusableIds.sort();
+  return {eventIds: reusableIds};
+});
+
+/**
+ * Reserves an owned reusable QR ID before Android uploads the replacement
+ * poster. The reuse_pending event creates the ownership document that future
+ * Storage rules can authorize against.
+ */
+exports.prepareQrReuse = onCall(async (request) => {
+  const uid = requireAuthenticatedUid(request);
+  const draftEventId = requireString(request.data, "draftEventId");
+  const reusedEventId = requireString(request.data, "reusedEventId");
+
+  if (draftEventId === reusedEventId) {
+    throw new HttpsError(
+        "invalid-argument",
+        "The reused QR ID must differ from the draft event ID.",
+    );
+  }
+
+  const db = getFirestore();
+  const bucket = getStorage().bucket();
+  const [checkInExistsResult, promotionExistsResult] = await Promise.all([
+    bucket.file(`QRCodes/CheckIn/${reusedEventId}.png`).exists(),
+    bucket.file(`QRCodes/Promotion/${reusedEventId}.png`).exists(),
+  ]);
+
+  if (!checkInExistsResult[0] || !promotionExistsResult[0]) {
+    throw new HttpsError(
+        "failed-precondition",
+        "The selected QR-code pair is no longer available for reuse.",
+    );
+  }
+
+  const draftRef = db.collection("events").doc(draftEventId);
+  const reusedRef = db.collection("events").doc(reusedEventId);
+  const reusableRef = db.collection("reusableQrCodes").doc(reusedEventId);
+
+  await db.runTransaction(async (transaction) => {
+    const [draftSnapshot, reusedSnapshot, reusableSnapshot] =
+      await Promise.all([
+        transaction.get(draftRef),
+        transaction.get(reusedRef),
+        transaction.get(reusableRef),
+      ]);
+
+    if (!draftSnapshot.exists) {
+      throw new HttpsError("not-found", "Draft event does not exist.");
+    }
+
+    if (!reusableSnapshot.exists) {
+      throw new HttpsError(
+          "failed-precondition",
+          "This QR-code pair is not registered for reuse.",
+      );
+    }
+
+    const draftData = draftSnapshot.data();
+    const reusableData = reusableSnapshot.data();
+
+    requireOwner(draftData, uid, "draft event");
+    requireOwner(reusableData, uid, "reusable QR-code pair");
+
+    if (draftData.Status !== "draft") {
+      throw new HttpsError(
+          "failed-precondition",
+          "Only an unfinished draft can reuse QR codes.",
+      );
+    }
+
+    const reusableAvailable = reusableData.Status === "available";
+    const sameRegistryReservation = reusableData.Status === "reserved" &&
+      reusableData.ReservedByDraftId === draftEventId;
+
+    if (!reusableAvailable && !sameRegistryReservation) {
+      throw new HttpsError(
+          "already-exists",
+          "That QR-code pair is already reserved.",
+      );
+    }
+
+    if (reusedSnapshot.exists) {
+      const reusedData = reusedSnapshot.data();
+      const sameEventReservation = reusedData.Status === "reuse_pending" &&
+        reusedData.OwnerUid === uid &&
+        reusedData.ReuseSourceDraftId === draftEventId;
+
+      if (!sameEventReservation) {
+        throw new HttpsError(
+            "already-exists",
+            "That QR-code ID is already in use by an event.",
+        );
+      }
+    } else {
+      transaction.set(reusedRef, {
+        Location: draftData.Location || "",
+        PlaceID: draftData.PlaceID || "",
+        DateTime: draftData.DateTime || null,
+        AttendeeLimit: typeof draftData.AttendeeLimit === "number" ?
+          draftData.AttendeeLimit : null,
+        EventName: draftData.EventName || "",
+        Description: draftData.Description || "",
+        GeoLocOn: draftData.GeoLocOn === true,
+        OrganizerID: draftData.OrganizerID || "",
+        OwnerUid: uid,
+        EventPoster: null,
+        EventID: reusedEventId,
+        Status: "reuse_pending",
+        ReuseSourceDraftId: draftEventId,
+      });
+    }
+
+    transaction.set(reusableRef, {
+      OwnerUid: uid,
+      Status: "reserved",
+      ReservedByDraftId: draftEventId,
+      UpdatedAt: FieldValue.serverTimestamp(),
+    }, {merge: true});
+  });
+
+  logger.info("QR reuse reserved", {
+    draftEventId,
+    reusedEventId,
+    uid,
+  });
+
+  return {prepared: true};
+});
+
+/**
+ * Publishes a prepared QR-reuse event after Android uploads its poster.
+ */
+exports.finalizeQrReuse = onCall(async (request) => {
+  const uid = requireAuthenticatedUid(request);
+  const draftEventId = requireString(request.data, "draftEventId");
+  const reusedEventId = requireString(request.data, "reusedEventId");
+  const eventPosterUrl = requireString(request.data, "eventPosterUrl");
+
+  if (eventPosterUrl.length > 4096) {
+    throw new HttpsError(
+        "invalid-argument",
+        "eventPosterUrl is too long.",
+    );
+  }
+
+  const db = getFirestore();
+  const draftRef = db.collection("events").doc(draftEventId);
+  const reusedRef = db.collection("events").doc(reusedEventId);
+  const reusableRef = db.collection("reusableQrCodes").doc(reusedEventId);
+
+  await db.runTransaction(async (transaction) => {
+    const [draftSnapshot, reusedSnapshot, reusableSnapshot] =
+      await Promise.all([
+        transaction.get(draftRef),
+        transaction.get(reusedRef),
+        transaction.get(reusableRef),
+      ]);
+
+    if (!draftSnapshot.exists) {
+      throw new HttpsError("not-found", "Draft event does not exist.");
+    }
+
+    if (!reusedSnapshot.exists || !reusableSnapshot.exists) {
+      throw new HttpsError(
+          "not-found",
+          "QR reuse reservation does not exist.",
+      );
+    }
+
+    const draftData = draftSnapshot.data();
+    const reusedData = reusedSnapshot.data();
+    const reusableData = reusableSnapshot.data();
+
+    requireOwner(draftData, uid, "draft event");
+    requireOwner(reusedData, uid, "QR reuse reservation");
+    requireOwner(reusableData, uid, "reusable QR-code pair");
+
+    if (draftData.Status !== "draft" ||
+        reusedData.Status !== "reuse_pending" ||
+        reusedData.ReuseSourceDraftId !== draftEventId ||
+        reusableData.Status !== "reserved" ||
+        reusableData.ReservedByDraftId !== draftEventId) {
+      throw new HttpsError(
+          "failed-precondition",
+          "The QR reuse reservation is no longer valid.",
+      );
+    }
+
+    transaction.update(reusedRef, {
+      EventPoster: eventPosterUrl,
+      Status: "published",
+      ReuseSourceDraftId: FieldValue.delete(),
+    });
+    transaction.delete(draftRef);
+    transaction.delete(reusableRef);
+  });
+
+  try {
+    await deleteStorageObjectIfPresent(
+        getStorage().bucket(),
+        `eventPosters/${draftEventId}.jpg`,
+    );
+  } catch (error) {
+    logger.warn("Published reused event but draft poster cleanup failed", {
+      draftEventId,
+      reusedEventId,
+      error: error.message,
+    });
+  }
+
+  logger.info("QR reuse finalized", {
+    draftEventId,
+    reusedEventId,
+    uid,
+  });
+
+  return {published: true};
+});
+
+/**
+ * Cancels an unfinished QR reuse reservation while preserving the source draft
+ * and returning the QR pair to the reusable pool.
+ */
+exports.cancelQrReuse = onCall(async (request) => {
+  const uid = requireAuthenticatedUid(request);
+  const draftEventId = requireString(request.data, "draftEventId");
+  const reusedEventId = requireString(request.data, "reusedEventId");
+
+  const db = getFirestore();
+  const reusedRef = db.collection("events").doc(reusedEventId);
+  const reusableRef = db.collection("reusableQrCodes").doc(reusedEventId);
+
+  await db.runTransaction(async (transaction) => {
+    const [reusedSnapshot, reusableSnapshot] = await Promise.all([
+      transaction.get(reusedRef),
+      transaction.get(reusableRef),
+    ]);
+
+    if (!reusedSnapshot.exists && !reusableSnapshot.exists) {
+      return;
+    }
+
+    if (reusedSnapshot.exists) {
+      const reusedData = reusedSnapshot.data();
+      requireOwner(reusedData, uid, "QR reuse reservation");
+
+      if (reusedData.Status !== "reuse_pending" ||
+          reusedData.ReuseSourceDraftId !== draftEventId) {
+        throw new HttpsError(
+            "failed-precondition",
+            "This event is not an active QR reuse reservation.",
+        );
+      }
+
+      transaction.delete(reusedRef);
+    }
+
+    if (reusableSnapshot.exists) {
+      const reusableData = reusableSnapshot.data();
+      requireOwner(reusableData, uid, "reusable QR-code pair");
+
+      if (reusableData.Status === "reserved" &&
+          reusableData.ReservedByDraftId !== draftEventId) {
+        throw new HttpsError(
+            "failed-precondition",
+            "This QR-code pair is reserved by another draft.",
+        );
+      }
+
+      transaction.set(reusableRef, {
+        OwnerUid: uid,
+        Status: "available",
+        ReservedByDraftId: FieldValue.delete(),
+        UpdatedAt: FieldValue.serverTimestamp(),
+      }, {merge: true});
+    }
+  });
+
+  await deleteStorageObjectIfPresent(
+      getStorage().bucket(),
+      `eventPosters/${reusedEventId}.jpg`,
+  );
+
+  logger.info("QR reuse reservation cancelled", {
+    draftEventId,
+    reusedEventId,
+    uid,
+  });
+
+  return {cancelled: true};
+});
+
+/**
  * Signs the authenticated attendee up for an event.
  */
 exports.signUpForEvent = onCall(async (request) => {
@@ -659,7 +1009,8 @@ async function deleteStorageObjectIfPresent(bucket, objectPath) {
 }
 
 /**
- * Deletes an event and all of its application-owned data.
+ * Deletes an event and its event-specific data while preserving a complete QR
+ * pair for future reuse.
  *
  * Normal callers must own the event. The debug admin override exists only for
  * the local Emulator Suite so the portfolio's debug-only admin tooling can
@@ -674,11 +1025,14 @@ exports.deleteEvent = onCall(async (request) => {
 
   const db = getFirestore();
   const eventRef = db.collection("events").doc(eventId);
+  const reusableRef = db.collection("reusableQrCodes").doc(eventId);
   const eventSnapshot = await eventRef.get();
 
   if (!eventSnapshot.exists) {
     return {deleted: false};
   }
+
+  const eventData = eventSnapshot.data();
 
   if (debugAdminOverride) {
     if (!process.env.FIRESTORE_EMULATOR_HOST) {
@@ -688,7 +1042,7 @@ exports.deleteEvent = onCall(async (request) => {
       );
     }
   } else {
-    requireOwner(eventSnapshot.data(), uid, "event");
+    requireOwner(eventData, uid, "event");
   }
 
   // Stop new attendee commands from succeeding while cleanup is underway.
@@ -706,21 +1060,42 @@ exports.deleteEvent = onCall(async (request) => {
   ]);
 
   const bucket = getStorage().bucket();
-
-  await Promise.all([
-    deleteStorageObjectIfPresent(
-        bucket,
-        `eventPosters/${eventId}.jpg`,
-    ),
-    deleteStorageObjectIfPresent(
-        bucket,
-        `QRCodes/CheckIn/${eventId}.png`,
-    ),
-    deleteStorageObjectIfPresent(
-        bucket,
-        `QRCodes/Promotion/${eventId}.png`,
-    ),
+  const [checkInExistsResult, promotionExistsResult] = await Promise.all([
+    bucket.file(`QRCodes/CheckIn/${eventId}.png`).exists(),
+    bucket.file(`QRCodes/Promotion/${eventId}.png`).exists(),
   ]);
+  const hasReusableQrPair =
+    checkInExistsResult[0] && promotionExistsResult[0];
+  const ownerUid = typeof eventData.OwnerUid === "string" ?
+    eventData.OwnerUid : null;
+
+  // Posters are event-specific and are never reused.
+  await deleteStorageObjectIfPresent(
+      bucket,
+      `eventPosters/${eventId}.jpg`,
+  );
+
+  if (hasReusableQrPair && ownerUid) {
+    await reusableRef.set({
+      OwnerUid: ownerUid,
+      Status: "available",
+      SourceEventName: eventData.EventName || null,
+      UpdatedAt: FieldValue.serverTimestamp(),
+    });
+  } else {
+    // An incomplete or unowned legacy QR pair cannot be reused safely.
+    await Promise.all([
+      deleteStorageObjectIfPresent(
+          bucket,
+          `QRCodes/CheckIn/${eventId}.png`,
+      ),
+      deleteStorageObjectIfPresent(
+          bucket,
+          `QRCodes/Promotion/${eventId}.png`,
+      ),
+      reusableRef.delete(),
+    ]);
+  }
 
   await eventRef.delete();
 
@@ -728,7 +1103,11 @@ exports.deleteEvent = onCall(async (request) => {
     eventId,
     uid,
     debugAdminOverride,
+    qrPreservedForReuse: hasReusableQrPair && Boolean(ownerUid),
   });
 
-  return {deleted: true};
+  return {
+    deleted: true,
+    qrPreservedForReuse: hasReusableQrPair && Boolean(ownerUid),
+  };
 });
