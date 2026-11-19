@@ -10,7 +10,7 @@ import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.messaging.FirebaseMessaging;
+import com.example.mergefault.data.AuthRepository;
 
 import org.junit.After;
 import org.junit.Before;
@@ -43,7 +43,7 @@ public class NotificationListTest {
     private static final String TEST_NOTIFICATION_2 =
             "Notification 2: This is the second notification.";
 
-    private String token;
+    private String ownerUid;
     private FirebaseFirestore db;
     private ActivityScenario<AttendeeNotifications> scenario;
 
@@ -52,22 +52,18 @@ public class NotificationListTest {
         db = FirebaseFirestore.getInstance();
 
         /*
-         * Get the FCM token synchronously so the Firestore location
-         * used by the activity and the test are guaranteed to match.
+         * The activity uses Firebase Authentication to locate its history.
+         * Resolve the same UID before preparing the test notifications.
          */
-        token = Tasks.await(
-                FirebaseMessaging.getInstance().getToken(),
+        ownerUid = Tasks.await(
+                new AuthRepository().getOrCreateUserId(),
                 10,
                 TimeUnit.SECONDS
         );
 
-        if (token == null) {
-            throw new AssertionError("FCM token was null");
-        }
-
         CollectionReference notificationsRef =
                 db.collection("notifications")
-                        .document(token)
+                        .document(ownerUid)
                         .collection("allnotifications");
 
         /*
@@ -83,6 +79,7 @@ public class NotificationListTest {
         );
 
         Map<String, Object> notification1 = new HashMap<>();
+        notification1.put("OwnerUid", ownerUid);
         notification1.put("title", "Notification 1");
         notification1.put(
                 "message",
@@ -90,6 +87,7 @@ public class NotificationListTest {
         );
 
         Map<String, Object> notification2 = new HashMap<>();
+        notification2.put("OwnerUid", ownerUid);
         notification2.put("title", "Notification 2");
         notification2.put(
                 "message",
@@ -131,14 +129,14 @@ public class NotificationListTest {
             scenario.close();
         }
 
-        if (token == null) {
+        if (ownerUid == null) {
             return;
         }
 
         CollectionReference notificationsRef =
                 FirebaseFirestore.getInstance()
                         .collection("notifications")
-                        .document(token)
+                        .document(ownerUid)
                         .collection("allnotifications");
 
         /*

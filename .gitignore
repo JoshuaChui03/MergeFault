@@ -22,3 +22,6 @@ local.properties
 
 firebase-debug.log
 firestore-debug.log
+
+# Firebase security rule test dependencies
+/security-tests/node_modules/

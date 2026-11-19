@@ -1,0 +1,17 @@
+{
+  "firestore": {
+    "rules": "MergeFault/firestore.rules"
+  },
+  "storage": {
+    "rules": "MergeFault/storage.rules"
+  },
+  "emulators": {
+    "firestore": {
+      "port": 8080
+    },
+    "storage": {
+      "port": 9199
+    },
+    "singleProjectMode": true
+  }
+}

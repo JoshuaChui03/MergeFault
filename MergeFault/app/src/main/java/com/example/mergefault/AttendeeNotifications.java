@@ -12,7 +12,6 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.mergefault.data.NotificationRepository;
-import com.google.firebase.messaging.FirebaseMessaging;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,30 +56,12 @@ public class AttendeeNotifications extends AppCompatActivity {
         cancelButton.setOnClickListener(v -> finish());
     }
 
-    /**
-     * Loads the current device's saved notifications through the repository.
-     */
+    /** Loads the authenticated user's saved notifications through the repository. */
     private void loadNotifications() {
-        FirebaseMessaging.getInstance()
-                .getToken()
-                .addOnSuccessListener(token ->
-                        notificationRepository
-                                .getNotifications(token)
-                                .addOnSuccessListener(this::showNotifications)
-                                .addOnFailureListener(error ->
-                                        Log.e(
-                                                "Notifications",
-                                                "Failed to load notifications",
-                                                error
-                                        )
-                                )
-                )
+        notificationRepository.getNotifications()
+                .addOnSuccessListener(this::showNotifications)
                 .addOnFailureListener(error ->
-                        Log.e(
-                                "FCM Token",
-                                "Failed to get token",
-                                error
-                        )
+                        Log.e("Notifications", "Failed to load notifications", error)
                 );
     }
 

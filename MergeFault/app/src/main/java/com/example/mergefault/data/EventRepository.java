@@ -107,10 +107,37 @@ public class EventRepository {
      * a broad collection snapshot on the client.
      */
     public Subscription listenToPublishedEvents(EventsListener listener) {
-        return listenToQuery(
-                eventsRef.whereEqualTo("Status", STATUS_PUBLISHED),
-                listener
-        );
+        // A fresh installation may still be signing in anonymously when the
+        // browsing screen opens. Production rules reject unauthenticated
+        // queries, so wait for Firebase Auth before attaching the listener.
+        AtomicBoolean active = new AtomicBoolean(true);
+        ListenerRegistration[] registration = new ListenerRegistration[1];
+
+        authRepository
+                .getOrCreateUserId()
+                .addOnSuccessListener(unused -> {
+                    if (!active.get()) {
+                        return;
+                    }
+
+                    registration[0] = attachQueryListener(
+                            eventsRef.whereEqualTo("Status", STATUS_PUBLISHED),
+                            listener
+                    );
+                })
+                .addOnFailureListener(error -> {
+                    if (active.get()) {
+                        listener.onError(error);
+                    }
+                });
+
+        return () -> {
+            active.set(false);
+
+            if (registration[0] != null) {
+                registration[0].remove();
+            }
+        };
     }
 
     private Subscription listenToQuery(

@@ -1,0 +1,54 @@
+rules_version = '2';
+
+// Production rules. The unrestricted storage.test.rules are emulator-only.
+// Profile-image access relies on the attendee document existing first.
+// Keep attendee creation ahead of image upload in the Android flow.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function ownsEvent(eventId) {
+      return signedIn() &&
+        firestore.get(/databases/(default)/documents/events/$(eventId))
+          .data.OwnerUid == request.auth.uid;
+    }
+
+    function ownsAttendee(attendeeId) {
+      return signedIn() &&
+        firestore.get(/databases/(default)/documents/attendees/$(attendeeId))
+          .data.OwnerUid == request.auth.uid;
+    }
+
+    function idFromImageFilename(filename) {
+      return filename.split('\\.')[0];
+    }
+
+    match /eventPosters/{filename} {
+      // Wildcards must occupy the entire path segment. Extract the event ID
+      // from the validated filename instead of matching '{eventId}.jpg'.
+      allow read: if filename.matches('[^.]+\\.jpg') && signedIn() && (
+        ownsEvent(idFromImageFilename(filename)) ||
+        firestore.get(/databases/(default)/documents/events/$(idFromImageFilename(filename)))
+          .data.Status == 'published'
+      );
+      allow write: if filename.matches('[^.]+\\.jpg') && ownsEvent(idFromImageFilename(filename));
+    }
+
+    match /QRCodes/CheckIn/{filename} {
+      allow read, write: if filename.matches('[^.]+\\.png') &&
+        ownsEvent(idFromImageFilename(filename));
+    }
+
+    match /QRCodes/Promotion/{filename} {
+      allow read, write: if filename.matches('[^.]+\\.png') &&
+        ownsEvent(idFromImageFilename(filename));
+    }
+
+    match /attendeeProfileImages/{filename} {
+      allow read, write: if filename.matches('[^.]+\\.jpg') &&
+        ownsAttendee(idFromImageFilename(filename));
+    }
+  }
+}
