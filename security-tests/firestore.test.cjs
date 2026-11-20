@@ -47,18 +47,16 @@ beforeEach(async () => {
       OwnerUid: ownerUid,
       Status: 'unpublished',
     });
-    await setDoc(doc(db, 'attendees', 'owned-profile'), {
-      OwnerUid: ownerUid,
+    await setDoc(doc(db, 'attendees', ownerUid), {
       AttendeeName: 'Owner',
     });
-    await setDoc(doc(db, 'attendees', 'other-profile'), {
-      OwnerUid: otherUid,
+    await setDoc(doc(db, 'attendees', otherUid), {
       AttendeeName: 'Other',
     });
     await setDoc(doc(db, 'events', 'public-event', 'attendees',
-        'owned-profile'), {AttendeeName: 'Owner', CheckedInCount: 0});
+        ownerUid), {AttendeeName: 'Owner', CheckedInCount: 0});
     await setDoc(doc(db, 'events', 'public-event', 'attendees',
-        'other-profile'), {AttendeeName: 'Other', CheckedInCount: 1});
+        otherUid), {AttendeeName: 'Other', CheckedInCount: 1});
   });
 });
 
@@ -113,9 +111,9 @@ test('attendees can read their own membership but not other profiles',
     async () => {
       const db = signedIn(otherUid);
       await assertSucceeds(getDoc(doc(db, 'events', 'public-event',
-          'attendees', 'other-profile')));
+          'attendees', otherUid)));
       await assertFails(getDoc(doc(db, 'events', 'public-event',
-          'attendees', 'owned-profile')));
+          'attendees', ownerUid)));
     });
 
 test('participants cannot list the entire event attendee roster',
@@ -137,21 +135,29 @@ test('clients cannot create or update events', async () => {
 
 test('profile reads are owner-only', async () => {
   await assertSucceeds(getDoc(doc(signedIn(ownerUid),
-      'attendees', 'owned-profile')));
+      'attendees', ownerUid)));
   await assertFails(getDoc(doc(signedIn(otherUid),
-      'attendees', 'owned-profile')));
+      'attendees', ownerUid)));
 });
 
-test('profile creation requires matching OwnerUid', async () => {
+test('profile document ID must match Firebase Auth UID', async () => {
+  await assertSucceeds(setDoc(doc(signedIn('new-user'),
+      'attendees', 'new-user'), {AttendeeName: 'New profile'}));
   await assertSucceeds(setDoc(doc(signedIn(ownerUid),
-      'attendees', 'new-owned-profile'), {OwnerUid: ownerUid}));
+      'attendees', ownerUid), {AttendeeName: 'Owner updated'}));
   await assertFails(setDoc(doc(signedIn(otherUid),
-      'attendees', 'forged-profile'), {OwnerUid: ownerUid}));
+      'attendees', ownerUid), {AttendeeName: 'Imposter'}));
+  await assertFails(setDoc(doc(signedIn(ownerUid),
+      'attendees', 'not-my-uid'), {AttendeeName: 'Imposter'}));
 });
 
-test('profile owner cannot transfer OwnerUid', async () => {
+test('profile cannot store a redundant OwnerUid field', async () => {
   await assertFails(updateDoc(doc(signedIn(ownerUid),
-      'attendees', 'owned-profile'), {OwnerUid: otherUid}));
+      'attendees', ownerUid), {OwnerUid: ownerUid}));
+});
+
+test('ordinary users cannot list all attendee profiles', async () => {
+  await assertFails(getDocs(collection(signedIn(ownerUid), 'attendees')));
 });
 
 test('client notification and QR-pool access is denied', async () => {

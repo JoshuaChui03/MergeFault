@@ -82,13 +82,14 @@ public class AttendeeRepository {
     }
 
 
-    /**
-     * Creates a Firestore document ID for a new attendee profile.
-     *
-     * @return a unique attendee document ID
-     */
-    public String createAttendeeId() {
-        return attendeesRef.document().getId();
+    /** The attendee profile document ID is the authenticated Firebase UID. */
+    public Task<String> getOrCreateAttendeeId() {
+        return authRepository.getOrCreateUserId();
+    }
+
+    /** Returns the UID if this app installation is already authenticated. */
+    public String getCurrentAttendeeId() {
+        return authRepository.getCurrentUserId();
     }
 
     /**
@@ -181,6 +182,11 @@ public class AttendeeRepository {
         return authRepository
                 .getOrCreateUserId()
                 .onSuccessTask(ownerUid -> {
+                    if (!ownerUid.equals(attendeeId)) {
+                        return Tasks.forException(new SecurityException(
+                                "Attendee profile ID must match Firebase Auth UID"
+                        ));
+                    }
                     HashMap<String, Object> data = new HashMap<>();
                     data.put("AttendeeProfile", profileImageUrl);
                     data.put("AttendeeName", name);
@@ -188,7 +194,6 @@ public class AttendeeRepository {
                     data.put("AttendeeEmail", email);
                     data.put("geoLocChecked", geoLocChecked);
                     data.put("notifChecked", notifChecked);
-                    data.put("OwnerUid", ownerUid);
 
                     return attendeesRef
                             .document(attendeeId)
@@ -457,11 +462,10 @@ public class AttendeeRepository {
      * The callable function verifies ownership, removes event memberships,
      * deletes the uploaded profile image, and finally deletes the profile.
      *
-     * @param attendeeId Firestore document ID of the attendee
      * @return a Task that completes after backend cleanup finishes
      */
-    public Task<Void> deleteAttendee(String attendeeId) {
-        return deleteAttendeeInternal(attendeeId, false);
+    public Task<Void> deleteAttendee() {
+        return deleteAttendeeInternal(null, false);
     }
 
     /**
@@ -482,8 +486,10 @@ public class AttendeeRepository {
                 .getOrCreateUserId()
                 .onSuccessTask(unused -> {
                     HashMap<String, Object> data = new HashMap<>();
-                    data.put("attendeeId", attendeeId);
-                    data.put("debugAdminOverride", debugAdminOverride);
+                    if (debugAdminOverride) {
+                        data.put("attendeeId", attendeeId);
+                        data.put("debugAdminOverride", true);
+                    }
 
                     return functions
                             .getHttpsCallable("deleteAttendee")

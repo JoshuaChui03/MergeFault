@@ -16,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.mergefault.data.AuthRepository;
 import com.example.mergefault.data.AttendeeRepository;
 import com.example.mergefault.data.EventRepository;
 import com.squareup.picasso.Picasso;
@@ -180,7 +181,7 @@ public class AttendeeBrowsePostedEventsActivity extends AppCompatActivity {
      * loads the profile image from the saved user profile
      */
     private void loadProfileImage() {
-        String attendeeId = sharedPreferences.getString("attendeeId", null);
+        String attendeeId = new AuthRepository().getCurrentUserId();
 
         if (attendeeId == null) {
             return;

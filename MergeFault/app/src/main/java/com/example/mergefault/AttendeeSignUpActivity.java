@@ -19,6 +19,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.Task;
 import com.google.firebase.messaging.FirebaseMessaging;
+import com.example.mergefault.data.AuthRepository;
 import com.example.mergefault.data.AttendeeRepository;
 import com.example.mergefault.data.EventRepository;
 import com.squareup.picasso.Picasso;
@@ -216,22 +217,10 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
      * Adds attendee and their information to the event upon signup button click with a unique ID
      */
     public void AddAttendee() {
-        String attendeeId =
-                sharedPreferences.getString("attendeeId", null);
-
-        if (attendeeId == null) {
-            Toast.makeText(
-                    getApplicationContext(),
-                    "You have no profile",
-                    Toast.LENGTH_SHORT
-            ).show();
-            return;
-        }
-
         signUpButton.setEnabled(false);
 
         eventRepository
-                .signUpAttendee(eventId, attendeeId)
+                .signUpAttendee(eventId)
                 .addOnSuccessListener(result -> {
                     signUpButton.setEnabled(true);
 
@@ -312,7 +301,7 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
      * loads the profile image from the saved user profile
      */
     private void loadProfileImage() {
-        String attendeeId = sharedPreferences.getString("attendeeId", null);
+        String attendeeId = new AuthRepository().getCurrentUserId();
 
         if (attendeeId == null) {
             return;

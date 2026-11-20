@@ -510,17 +510,14 @@ public class EventRepository {
      * Checks whether an attendee is currently signed up for an event.
      *
      * @param eventId Firestore document ID of the event
-     * @param attendeeId Firestore document ID of the attendee
      * @return a Task containing true when the attendee document exists under the event
      */
-    public Task<Boolean> isAttendeeSignedUp(
-            String eventId,
-            String attendeeId
-    ) {
-        return eventsRef
+    public Task<Boolean> isAttendeeSignedUp(String eventId) {
+        return authRepository.getOrCreateUserId().onSuccessTask(uid ->
+                eventsRef
                 .document(eventId)
                 .collection("attendees")
-                .document(attendeeId)
+                .document(uid)
                 .get()
                 .continueWith(task -> {
                     if (!task.isSuccessful()) {
@@ -533,7 +530,7 @@ public class EventRepository {
 
                     DocumentSnapshot attendeeDocument = task.getResult();
                     return attendeeDocument != null && attendeeDocument.exists();
-                });
+                }));
     }
 
     /**
@@ -548,16 +545,11 @@ public class EventRepository {
      * Signs the authenticated attendee up through the trusted callable backend.
      *
      * @param eventId Firestore document ID of the event
-     * @param attendeeId Firestore document ID of the attendee
      * @return a Task describing whether a new signup was created
      */
-    public Task<SignUpResult> signUpAttendee(
-            String eventId,
-            String attendeeId
-    ) {
+    public Task<SignUpResult> signUpAttendee(String eventId) {
         Map<String, Object> data = new HashMap<>();
         data.put("eventId", eventId);
-        data.put("attendeeId", attendeeId);
 
         return authRepository
                 .getOrCreateUserId()
@@ -602,16 +594,11 @@ public class EventRepository {
      * Withdraws the authenticated attendee through the trusted callable backend.
      *
      * @param eventId Firestore document ID of the event
-     * @param attendeeId Firestore document ID of the attendee
      * @return a Task that completes when both writes have committed
      */
-    public Task<Void> withdrawAttendee(
-            String eventId,
-            String attendeeId
-    ) {
+    public Task<Void> withdrawAttendee(String eventId) {
         Map<String, Object> data = new HashMap<>();
         data.put("eventId", eventId);
-        data.put("attendeeId", attendeeId);
 
         return authRepository
                 .getOrCreateUserId()
@@ -641,18 +628,15 @@ public class EventRepository {
      * Records an attendee check-in through the trusted callable backend.
      *
      * @param eventId Firestore document ID of the event
-     * @param attendeeId Firestore document ID of the attendee
      * @param locationInfo text representation of the attendee's check-in location
      * @return a Task containing false when the attendee is not signed up
      */
     public Task<Boolean> checkInAttendee(
             String eventId,
-            String attendeeId,
             String locationInfo
     ) {
         Map<String, Object> data = new HashMap<>();
         data.put("eventId", eventId);
-        data.put("attendeeId", attendeeId);
         data.put("locationInfo", locationInfo);
 
         return authRepository

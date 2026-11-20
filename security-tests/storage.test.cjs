@@ -16,7 +16,7 @@ const posterPath = 'eventPosters/public-event.jpg';
 const privatePosterPath = 'eventPosters/draft-event.jpg';
 const checkInPath = 'QRCodes/CheckIn/public-event.png';
 const promotionPath = 'QRCodes/Promotion/public-event.png';
-const profilePath = 'attendeeProfileImages/owned-profile.jpg';
+const profilePath = `attendeeProfileImages/${ownerUid}.jpg`;
 let env;
 
 before(async () => {
@@ -50,8 +50,8 @@ beforeEach(async () => {
       OwnerUid: ownerUid,
       Status: 'unpublished',
     });
-    await setDoc(doc(db, 'attendees', 'owned-profile'), {
-      OwnerUid: ownerUid,
+    await setDoc(doc(db, 'attendees', ownerUid), {
+      AttendeeName: 'Owner',
     });
     const storage = context.storage();
     for (const path of [posterPath, privatePosterPath, checkInPath,
@@ -117,6 +117,13 @@ test('only the profile owner can replace a profile image', async () => {
       new Uint8Array([8, 9])));
   await assertFails(uploadBytes(ref(signedIn(otherUid), profilePath),
       new Uint8Array([8, 9])));
+});
+
+test('profile image upload requires a corresponding UID profile', async () => {
+  const missingUid = 'missing-user';
+  const missing = ref(signedIn(missingUid),
+      `attendeeProfileImages/${missingUid}.jpg`);
+  await assertFails(uploadBytes(missing, new Uint8Array([9])));
 });
 
 test('unrecognized Storage paths are denied by default', async () => {

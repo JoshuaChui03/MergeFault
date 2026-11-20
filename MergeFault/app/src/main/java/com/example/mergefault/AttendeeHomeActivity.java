@@ -13,6 +13,7 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.example.mergefault.data.AuthRepository;
 import com.example.mergefault.data.AttendeeRepository;
 import com.squareup.picasso.Picasso;
 
@@ -119,28 +120,25 @@ public class AttendeeHomeActivity extends AppCompatActivity {
 
         attendeeRepository = new AttendeeRepository();
 
-        // Loads profile image
-        loadProfileImage();
+        // The profile image loads after Firebase Authentication succeeds.
 
         // Clears the local profile if its attendee document no longer exists.
-        String attendeeId = sharedPreferences.getString("attendeeId", null);
-        if (attendeeId != null) {
-            attendeeRepository
-                    .attendeeExists(attendeeId)
-                    .addOnSuccessListener(exists -> {
-                        if (!exists) {
-                            sharedPreferences.edit().clear().apply();
-                        }
-                        hasProfile = exists;
-                    })
-                    .addOnFailureListener(error ->
-                            Log.e(
-                                    "Firestore",
-                                    "Failed to check attendee profile",
-                                    error
-                            )
-                    );
-        }
+        attendeeRepository.getOrCreateAttendeeId()
+                .addOnSuccessListener(attendeeId -> {
+                    // The very first sign-in may finish after onCreate.
+                    loadProfileImage();
+                    attendeeRepository.attendeeExists(attendeeId)
+                            .addOnSuccessListener(exists -> {
+                                if (!exists) {
+                                    sharedPreferences.edit().clear().apply();
+                                }
+                                hasProfile = exists;
+                            })
+                            .addOnFailureListener(error ->
+                                    Log.e("Firestore", "Failed to check attendee profile", error));
+                })
+                .addOnFailureListener(error ->
+                        Log.e("FirebaseAuth", "Failed to authenticate attendee", error));
 
         // Set click listener for the profile icon
         profileImageView.setOnClickListener(new View.OnClickListener() {
@@ -208,7 +206,7 @@ public class AttendeeHomeActivity extends AppCompatActivity {
      * loads the profile image from the saved user profile
      */
     private void loadProfileImage() {
-        String attendeeId = sharedPreferences.getString("attendeeId", null);
+        String attendeeId = new AuthRepository().getCurrentUserId();
 
         if (attendeeId == null) {
             return;

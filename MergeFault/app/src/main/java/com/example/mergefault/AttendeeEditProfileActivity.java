@@ -307,7 +307,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         name = sharedPreferences.getString("name", null);
         email = sharedPreferences.getString("email", null);
         String imageUriString = sharedPreferences.getString("imageUri", null);
-        attendeeId = sharedPreferences.getString("attendeeId", null);
+        attendeeId = attendeeRepository.getCurrentAttendeeId();
         phonenumber = sharedPreferences.getString("phonenumber", null);
         geoLocChecked = sharedPreferences.getBoolean("geoLocChecked", false);
         notifChecked = sharedPreferences.getBoolean("notifSwitchChecked", false);
@@ -345,48 +345,51 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         geoLocChecked = geoLocSwitch.isChecked();
         notifChecked = notifSwitch.isChecked();
 
-        boolean creatingNewProfile = attendeeId == null;
+        // Resolve the UID before creating a profile or uploading a custom image.
+        attendeeRepository.getOrCreateAttendeeId()
+                .addOnSuccessListener(uid -> {
+                    attendeeId = uid;
+                    if (imageUri == null) {
+                        saveProfileWithImageUrl(url + name);
+                        return;
+                    }
 
-        if (creatingNewProfile) {
-            attendeeId = attendeeRepository.createAttendeeId();
-        }
+                    String scheme = imageUri.getScheme();
+                    boolean isLocalImage = "content".equalsIgnoreCase(scheme)
+                            || "file".equalsIgnoreCase(scheme);
 
-        if (imageUri == null) {
-            saveProfileWithImageUrl(url + name);
-            return;
-        }
+                    if (!isLocalImage) {
+                        saveProfileWithImageUrl(imageUri.toString());
+                        return;
+                    }
 
-        String scheme = imageUri.getScheme();
-        boolean isLocalImage = "content".equalsIgnoreCase(scheme)
-                || "file".equalsIgnoreCase(scheme);
-
-        if (!isLocalImage) {
-            saveProfileWithImageUrl(imageUri.toString());
-            return;
-        }
-
-        if (creatingNewProfile) {
-            saveNewProfileWithLocalImage(url + name);
-            return;
-        }
-
-        attendeeRepository
-                .uploadProfileImage(attendeeId, imageUri)
-                .addOnSuccessListener(this::saveProfileWithImageUrl)
+                    attendeeRepository.attendeeExists(uid)
+                            .addOnSuccessListener(exists -> {
+                                if (!exists) {
+                                    saveNewProfileWithLocalImage(url + name);
+                                    return;
+                                }
+                                attendeeRepository.uploadProfileImage(uid, imageUri)
+                                        .addOnSuccessListener(this::saveProfileWithImageUrl)
+                                        .addOnFailureListener(error -> {
+                                            Log.e("ProfileImage", "Failed to upload profile image", error);
+                                            Toast.makeText(this, "Could not upload profile picture",
+                                                    Toast.LENGTH_SHORT).show();
+                                        });
+                            })
+                            .addOnFailureListener(error ->
+                                    Log.e("Profile", "Failed to check attendee profile", error));
+                })
                 .addOnFailureListener(error -> {
-                    Log.e("ProfileImage", "Failed to upload profile image", error);
-                    Toast.makeText(
-                            getApplicationContext(),
-                            "Could not upload profile picture",
-                            Toast.LENGTH_SHORT
-                    ).show();
+                    Log.e("FirebaseAuth", "Failed to authenticate attendee", error);
+                    Toast.makeText(this, "Unable to sign in", Toast.LENGTH_SHORT).show();
                 });
     }
 
     /**
      * Creates the owned attendee document before uploading a first custom
-     * profile image. This gives Storage security rules a Firestore OwnerUid
-     * record to authorize against during the upload.
+     * profile image. Storage requires the UID-named profile document
+     * to exist before uploading the image.
      *
      * If the custom image upload fails, the attendee profile remains valid
      * with the generated fallback avatar instead of leaving an unowned Storage
@@ -423,8 +426,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                                             imageUri,
                                             phonenumber,
                                             geoLocChecked,
-                                            notifChecked,
-                                            attendeeId
+                                            notifChecked
                                     );
                                 })
                 )
@@ -468,8 +470,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                                 imageUri,
                                 phonenumber,
                                 geoLocChecked,
-                                notifChecked,
-                                attendeeId
+                                notifChecked
                         )
                 )
                 .addOnFailureListener(error -> {
@@ -490,15 +491,13 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
      * @param phonenum           This is the phonenum of the attendee
      * @param geoLocChecked      This is the geoLocChecked of the attendee
      * @param notifSwitchChecked This is the notifSwitchChecked of the attendee
-     * @param attendeeId         This is the attendeeId of the attendee
      */
-    private void saveProfileData(Context context, String name, String email, Uri imageUri, String phonenum, Boolean geoLocChecked, Boolean notifSwitchChecked, String attendeeId) {
+    private void saveProfileData(Context context, String name, String email, Uri imageUri, String phonenum, Boolean geoLocChecked, Boolean notifSwitchChecked) {
         SharedPreferences.Editor editor = sharedPreferences.edit();
         editor.putString("name", name);
         editor.putString("email", email);
         editor.putString("imageUri", imageUri.toString());
         editor.putString("phonenumber", phonenum);
-        editor.putString("attendeeId", attendeeId);
         editor.putBoolean("geoLocChecked", geoLocChecked);
         editor.putBoolean("notifSwitchChecked", notifSwitchChecked);
 

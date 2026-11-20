@@ -27,6 +27,7 @@ import static org.junit.Assert.assertEquals;
 
 import android.util.Log;
 
+import com.example.mergefault.data.AuthRepository;
 import com.example.mergefault.data.EventRepository;
 import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.firestore.CollectionReference;
@@ -50,8 +51,7 @@ import java.util.concurrent.TimeUnit;
 public class AttendeeTest {
     FirebaseFirestore db;
 
-    private static final String TEST_ATTENDEE_ID =
-            "attendee-ui-test-user";
+    private String testAttendeeId;
 
     private SharedPreferences sharedPreferences;
 
@@ -134,11 +134,16 @@ public class AttendeeTest {
          * so leaving preferences from a previous test causes typeText()
          * and profile assertions to use stale data.
          */
-        sharedPreferences
-                .edit()
-                .clear()
-                .putString("attendeeId", TEST_ATTENDEE_ID)
-                .commit();
+        sharedPreferences.edit().clear().commit();
+
+        try {
+            testAttendeeId = Tasks.await(
+                    new AuthRepository().getOrCreateUserId(),
+                    10, TimeUnit.SECONDS
+            );
+        } catch (Exception error) {
+            throw new AssertionError("Unable to authenticate test attendee", error);
+        }
 
         FirebaseFirestore firestore =
                 FirebaseFirestore.getInstance();
@@ -148,7 +153,7 @@ public class AttendeeTest {
                 firestore.collection("events")
                         .document(TEST_EVENT_ID)
                         .collection("attendees")
-                        .document(TEST_ATTENDEE_ID)
+                        .document(testAttendeeId)
         );
 
         deleteQuietly(
@@ -158,7 +163,7 @@ public class AttendeeTest {
 
         deleteQuietly(
                 firestore.collection("attendees")
-                        .document(TEST_ATTENDEE_ID)
+                        .document(testAttendeeId)
         );
     }
 
@@ -171,7 +176,7 @@ public class AttendeeTest {
                 firestore.collection("events")
                         .document(TEST_EVENT_ID)
                         .collection("attendees")
-                        .document(TEST_ATTENDEE_ID)
+                        .document(testAttendeeId)
         );
 
         deleteQuietly(
@@ -181,7 +186,7 @@ public class AttendeeTest {
 
         deleteQuietly(
                 firestore.collection("attendees")
-                        .document(TEST_ATTENDEE_ID)
+                        .document(testAttendeeId)
         );
 
         if (sharedPreferences != null) {
@@ -273,7 +278,6 @@ public class AttendeeTest {
         user.put("AttendeeName", "Test Name");
         user.put("AttendeeEmail", "test@ualberta.ca");
         user.put("AttendeePhoneNumber", "1234567890");
-        user.put("AttendeeID", "1234567890");
         user.put("AttendeeProfile", "http://image.com/image");
         db.collection("events").document("testdoc").collection("attendees").document("1234567890").set(user).addOnSuccessListener(documentReference -> {
             Log.d("Success", "Test User Added");
@@ -308,7 +312,7 @@ public class AttendeeTest {
                 .getSharedPreferences("UserProfile", Context.MODE_PRIVATE);
 
         while (System.currentTimeMillis() < deadline) {
-            String attendeeId = TEST_ATTENDEE_ID;
+            String attendeeId = testAttendeeId;
             if (attendeeId != null) {
                 try {
                     DocumentSnapshot doc = Tasks.await(

@@ -263,24 +263,11 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
      * This method checks in the attendee onto firebase and logs its check-in count and location
      */
     private void CheckInAttendee() {
-        String attendeeId =
-                sharedPreferences.getString("attendeeId", null);
-
-        if (attendeeId == null) {
-            Toast.makeText(
-                    getApplicationContext(),
-                    "You have no profile",
-                    Toast.LENGTH_SHORT
-            ).show();
-            return;
-        }
-
         checkInButton.setEnabled(false);
 
         eventRepository
                 .checkInAttendee(
                         eventId,
-                        attendeeId,
                         locationInfo
                 )
                 .addOnSuccessListener(checkedIn -> {

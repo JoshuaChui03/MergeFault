@@ -17,6 +17,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.mergefault.data.AttendeeRepository;
+import com.example.mergefault.data.AuthRepository;
 import com.example.mergefault.data.EventRepository;
 import com.squareup.picasso.Picasso;
 
@@ -87,15 +88,6 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
                         eventArrayAdapter.notifyDataSetChanged();
 
                         Date currentTime = new Date();
-                        String attendeeId = sharedPreferences.getString(
-                                "attendeeId",
-                                null
-                        );
-
-                        if (attendeeId == null) {
-                            return;
-                        }
-
                         for (Event event : events) {
                             if (event.getDateTime() == null) {
                                 Log.w(
@@ -108,10 +100,7 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
 
                             if (currentTime.before(event.getDateTime().getTime())) {
                                 eventRepository
-                                        .isAttendeeSignedUp(
-                                                event.getEventID(),
-                                                attendeeId
-                                        )
+                                        .isAttendeeSignedUp(event.getEventID())
                                         .addOnSuccessListener(isSignedUp -> {
                                             if (isSignedUp) {
                                                 signedUpEventDataList.add(event);
@@ -207,7 +196,7 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
      * loads the profile image from the saved user profile
      */
     private void loadProfileImage() {
-        String attendeeId = sharedPreferences.getString("attendeeId", null);
+        String attendeeId = new AuthRepository().getCurrentUserId();
 
         if (attendeeId == null) {
             return;

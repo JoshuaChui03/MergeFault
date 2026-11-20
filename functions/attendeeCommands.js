@@ -69,9 +69,16 @@ async function deleteStorageObjectIfPresent(bucket, objectPath) {
  */
 exports.deleteAttendee = onCall(async (request) => {
   const uid = requireAuthenticatedUid(request);
-  const attendeeId = requireString(request.data, "attendeeId");
   const debugAdminOverride =
     request.data && request.data.debugAdminOverride === true;
+  if (debugAdminOverride && !process.env.FIRESTORE_EMULATOR_HOST) {
+    throw new HttpsError(
+        "permission-denied",
+        "The admin override is available only in the local emulator.",
+    );
+  }
+  const attendeeId = debugAdminOverride ?
+    requireString(request.data, "attendeeId") : uid;
 
   const db = getFirestore();
   const attendeeRef = db.collection("attendees").doc(attendeeId);
@@ -82,20 +89,6 @@ exports.deleteAttendee = onCall(async (request) => {
   }
 
   const attendeeData = attendeeSnapshot.data();
-
-  if (debugAdminOverride) {
-    if (!process.env.FIRESTORE_EMULATOR_HOST) {
-      throw new HttpsError(
-          "permission-denied",
-          "The admin override is available only in the local emulator.",
-      );
-    }
-  } else if (!attendeeData || attendeeData.OwnerUid !== uid) {
-    throw new HttpsError(
-        "permission-denied",
-        "You do not own this attendee profile.",
-    );
-  }
 
   // Prevent new attendee commands from succeeding while deletion is underway.
   await attendeeRef.update({DeletionPending: true});

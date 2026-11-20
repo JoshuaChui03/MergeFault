@@ -194,22 +194,10 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
         withdrawButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                String attendeeId =
-                        sharedPreferences.getString("attendeeId", null);
-
-                if (attendeeId == null) {
-                    Toast.makeText(
-                            getApplicationContext(),
-                            "You have no profile",
-                            Toast.LENGTH_SHORT
-                    ).show();
-                    return;
-                }
-
                 withdrawButton.setEnabled(false);
 
                 eventRepository
-                        .withdrawAttendee(eventId, attendeeId)
+                        .withdrawAttendee(eventId)
                         .addOnSuccessListener(unused -> {
                             FirebaseMessaging.getInstance()
                                     .unsubscribeFromTopic(eventId);

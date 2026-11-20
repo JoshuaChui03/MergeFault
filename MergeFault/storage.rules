@@ -1,8 +1,8 @@
 rules_version = '2';
 
 // Production rules. The unrestricted storage.test.rules are emulator-only.
-// Profile-image access relies on the attendee document existing first.
-// Keep attendee creation ahead of image upload in the Android flow.
+// Profile images are named after the authenticated attendee UID.
+// The profile document must exist before uploading its image.
 service firebase.storage {
   match /b/{bucket}/o {
     function signedIn() {
@@ -15,10 +15,9 @@ service firebase.storage {
           .data.OwnerUid == request.auth.uid;
     }
 
-    function ownsAttendee(attendeeId) {
-      return signedIn() &&
-        firestore.get(/databases/(default)/documents/attendees/$(attendeeId))
-          .data.OwnerUid == request.auth.uid;
+    function ownsAttendee(attendeeUid) {
+      return signedIn() && request.auth.uid == attendeeUid &&
+        firestore.exists(/databases/(default)/documents/attendees/$(attendeeUid));
     }
 
     function idFromImageFilename(filename) {

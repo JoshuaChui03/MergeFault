@@ -759,7 +759,7 @@ exports.cancelQrReuse = onCall(async (request) => {
 exports.signUpForEvent = onCall(async (request) => {
   const uid = requireAuthenticatedUid(request);
   const eventId = requireString(request.data, "eventId");
-  const attendeeId = requireString(request.data, "attendeeId");
+  const attendeeId = uid; // Attendee identity is supplied by Firebase Auth.
 
   const db = getFirestore();
   const eventRef = db.collection("events").doc(eventId);
@@ -782,8 +782,6 @@ exports.signUpForEvent = onCall(async (request) => {
     const eventData = eventSnapshot.data();
     const attendeeData = attendeeSnapshot.data();
 
-    requireOwner(attendeeData, uid, "attendee profile");
-
     if (attendeeData.DeletionPending === true) {
       throw new HttpsError(
           "failed-precondition",
@@ -798,7 +796,6 @@ exports.signUpForEvent = onCall(async (request) => {
     }
 
     transaction.set(membershipRef, {
-      OwnerUid: uid,
       AttendeeName: attendeeData.AttendeeName || null,
       AttendeeProfile: attendeeData.AttendeeProfile || null,
       CheckedIn: false,
@@ -828,7 +825,7 @@ exports.signUpForEvent = onCall(async (request) => {
 exports.withdrawFromEvent = onCall(async (request) => {
   const uid = requireAuthenticatedUid(request);
   const eventId = requireString(request.data, "eventId");
-  const attendeeId = requireString(request.data, "attendeeId");
+  const attendeeId = uid; // Attendee identity is supplied by Firebase Auth.
 
   const db = getFirestore();
   const membershipRef = db
@@ -842,8 +839,6 @@ exports.withdrawFromEvent = onCall(async (request) => {
   if (!membershipSnapshot.exists) {
     return {withdrawn: false};
   }
-
-  requireOwner(membershipSnapshot.data(), uid, "event membership");
 
   await membershipRef.delete();
 
@@ -862,7 +857,7 @@ exports.withdrawFromEvent = onCall(async (request) => {
 exports.checkInToEvent = onCall(async (request) => {
   const uid = requireAuthenticatedUid(request);
   const eventId = requireString(request.data, "eventId");
-  const attendeeId = requireString(request.data, "attendeeId");
+  const attendeeId = uid; // Attendee identity is supplied by Firebase Auth.
   const locationInfo = requireString(request.data, "locationInfo");
 
   if (locationInfo.length > 250) {
@@ -891,8 +886,6 @@ exports.checkInToEvent = onCall(async (request) => {
     }
 
     const membershipData = membershipSnapshot.data();
-    requireOwner(membershipData, uid, "event membership");
-
     const currentCount = Number.isFinite(membershipData.CheckedInCount) ?
       membershipData.CheckedInCount : 0;
 
