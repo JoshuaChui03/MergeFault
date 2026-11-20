@@ -30,7 +30,6 @@ public class OrganizerEventOptions extends AppCompatActivity {
     private Button removeButton;
     private Button shareButton;
     private Event event;
-    private String organizerId;
     private ImageView eventPosterImageView;
     private EventRepository eventRepository;
     @Override
@@ -50,10 +49,9 @@ public class OrganizerEventOptions extends AppCompatActivity {
         homeButton = findViewById(R.id.logoImageView);
         ImageView notificationButton = findViewById(R.id.notifBellImageView);
 
-        // Receive organizerId and eventId from the previous activity
+        // Receive eventId from the previous activity
         Intent receiverIntent = getIntent();
         eventId = receiverIntent.getStringExtra("EventId");
-        organizerId = receiverIntent.getStringExtra("OrganizerID");
 
         eventRepository = new EventRepository();
 
@@ -112,9 +110,8 @@ public class OrganizerEventOptions extends AppCompatActivity {
             public void onClick(View v) {
                 // Start OrganizerAttendeeList to go see the event's attendee list
                 Intent intent = new Intent(OrganizerEventOptions.this, OrganizerAttendeeList.class);
-                // Passing selected event id and unique identifier for the organizer's device through intent
+                // Pass the selected event to the next screen.
                 intent.putExtra("EventId", eventId);
-                intent.putExtra("OrganizerID", organizerId);
                 startActivity(intent);
                 finish();
             }
@@ -126,9 +123,8 @@ public class OrganizerEventOptions extends AppCompatActivity {
             public void onClick(View v) {
                 // Start OrganizerEditEventActivity to go edit the event details
                 Intent intent = new Intent(OrganizerEventOptions.this, OrganizerEditEventActivity.class);
-                // Passing selected event id and unique identifier for the organizer's device through intent
+                // Pass the selected event to the next screen.
                 intent.putExtra("EventId", eventId);
-                intent.putExtra("OrganizerID", organizerId);
                 startActivity(intent);
                 finish();
             }
@@ -140,9 +136,8 @@ public class OrganizerEventOptions extends AppCompatActivity {
             public void onClick(View v) {
                 // Start OrganizerEventNotification to send a notification
                 Intent intent = new Intent(OrganizerEventOptions.this, OrganizerEventNotification.class);
-                // Passing selected event id and unique identifier for the organizer's device through intent
+                // Pass the selected event to the next screen.
                 intent.putExtra("EventId", eventId);
-                intent.putExtra("OrganizerID", organizerId);
                 startActivity(intent);
             }
         });
@@ -167,9 +162,8 @@ public class OrganizerEventOptions extends AppCompatActivity {
             public void onClick(View v) {
                 // Start OrganizerShareQR to go share the events check in qr and promotion qr
                 Intent intent = new Intent(OrganizerEventOptions.this, OrganizerShareQR.class);
-                // Passing selected event id, unique identifier for the organizer's device and their activity name through intent
+                // Pass the selected event and return destination.
                 intent.putExtra("EventId", eventId);
-                intent.putExtra("OrganizerID", organizerId);
                 intent.putExtra("ParentActivity", "OrganizerEventOptions");
                 startActivity(intent);
             }
@@ -193,7 +187,6 @@ public class OrganizerEventOptions extends AppCompatActivity {
                                     OrganizerEventOptions.this,
                                     OrganizerViewEventsActivity.class
                             );
-                            intent.putExtra("OrganizerID", organizerId);
                             startActivity(intent);
                             finish();
                         })
@@ -221,7 +214,6 @@ public class OrganizerEventOptions extends AppCompatActivity {
             public void onClick(View v) {
                 // Start OrganizerViewEventsActivity to go back to previous activity
                 Intent intent = new Intent(OrganizerEventOptions.this, OrganizerViewEventsActivity.class);
-                intent.putExtra("OrganizerID", organizerId);
                 startActivity(intent);
                 finish();
             }
@@ -243,7 +235,6 @@ public class OrganizerEventOptions extends AppCompatActivity {
             public void handleOnBackPressed() {
                 // Start OrganizerViewEventsActivity to go back to previous activity
                 Intent intent = new Intent(OrganizerEventOptions.this, OrganizerViewEventsActivity.class);
-                intent.putExtra("OrganizerID", organizerId);
                 startActivity(intent);
                 finish();
             }

@@ -16,7 +16,6 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.mergefault.data.EventRepository;
 
-
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -33,7 +32,6 @@ public class OrganizerViewEventsActivity extends AppCompatActivity {
     private ArrayList<Event> createdEvents;
     private EventRepository eventRepository;
     private EventRepository.Subscription eventsListenerRegistration;
-    private String organizerId;
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -43,10 +41,6 @@ public class OrganizerViewEventsActivity extends AppCompatActivity {
         homeButton = findViewById(R.id.imageView);
         cancelButton = findViewById(R.id.cancelButton);
         createdEventsList = findViewById(R.id.myEventListView);
-
-        // Receive organizerId from the previous activity
-        Intent recieverIntent = getIntent();
-        organizerId = recieverIntent.getStringExtra("OrganizerID");
 
         // Set up events array adapter and link it to the listview
         createdEvents = new ArrayList<Event>();
@@ -114,9 +108,8 @@ public class OrganizerViewEventsActivity extends AppCompatActivity {
                 Event selectedEvent = (Event) createdEventsList.getItemAtPosition(position);
                 // Start OrganizerEventOptions to go see more options
                 Intent intent = new Intent(OrganizerViewEventsActivity.this, OrganizerEventOptions.class);
-                // Passing selected event id and unique identifier for the organizer's device through intent
+                // Pass the selected event to the next screen.
                 intent.putExtra("EventId", selectedEvent.getEventID());
-                intent.putExtra("OrganizerID", organizerId);
                 startActivity(intent);
                 finish();
             }

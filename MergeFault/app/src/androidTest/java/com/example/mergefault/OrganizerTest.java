@@ -131,7 +131,6 @@ public class OrganizerTest {
         event.put("EventPoster", "http://image.com/image");
         event.put("GeoLocOn", true);
         event.put("Location", "Test Location");
-        event.put("OrganizerID", "ID");
         event.put("AttendeeLimit", 20);
         db.collection("events").document("1234567890").set(event).addOnSuccessListener(documentReference -> {
             Log.d("Success", "Test Event Added");

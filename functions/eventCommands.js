@@ -213,14 +213,12 @@ function parseEditableEventData(data) {
  */
 exports.createDraftEvent = onCall(async (request) => {
   const uid = requireAuthenticatedUid(request);
-  const organizerId = requireString(request.data, "organizerId");
   const eventData = parseEditableEventData(request.data);
 
   const eventRef = getFirestore().collection("events").doc();
 
   await eventRef.set({
     ...eventData,
-    OrganizerID: organizerId,
     OwnerUid: uid,
     EventPoster: null,
     EventID: eventRef.id,
@@ -564,7 +562,6 @@ exports.prepareQrReuse = onCall(async (request) => {
         EventName: draftData.EventName || "",
         Description: draftData.Description || "",
         GeoLocOn: draftData.GeoLocOn === true,
-        OrganizerID: draftData.OrganizerID || "",
         OwnerUid: uid,
         EventPoster: null,
         EventID: reusedEventId,

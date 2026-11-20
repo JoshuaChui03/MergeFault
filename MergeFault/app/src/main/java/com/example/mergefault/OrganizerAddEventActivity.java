@@ -69,7 +69,6 @@ public class OrganizerAddEventActivity extends AppCompatActivity
     private EditText eventNameEditText;
 
     private String eventName;
-    private String organizerId;
     private String location;
     private String placeId;
     private String description;
@@ -108,9 +107,6 @@ public class OrganizerAddEventActivity extends AppCompatActivity
         createEventButton = findViewById(R.id.createEventButton);
         cancelButton = findViewById(R.id.cancelButton);
         homeButton = findViewById(R.id.logoImageView);
-
-        Intent receiverIntent = getIntent();
-        organizerId = receiverIntent.getStringExtra("OrganizerID");
 
         eventRepository = new EventRepository();
         eventMediaRepository = new EventMediaRepository();
@@ -218,7 +214,6 @@ public class OrganizerAddEventActivity extends AppCompatActivity
 
             Event event = new Event(
                     eventName,
-                    organizerId,
                     location,
                     dateTime,
                     attendeeLimit,
@@ -536,11 +531,6 @@ public class OrganizerAddEventActivity extends AppCompatActivity
         intent.putExtra(
                 "EventId",
                 eventId
-        );
-
-        intent.putExtra(
-                "OrganizerID",
-                organizerId
         );
 
         startActivity(intent);

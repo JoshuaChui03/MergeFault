@@ -368,7 +368,6 @@ public class AttendeeTest {
         event.put("EventPoster", null);
         event.put("GeoLocOn", false);
         event.put("Location", "Test Location");
-        event.put("OrganizerID", "test-organizer");
         event.put("Status", EventRepository.STATUS_PUBLISHED);
         event.put("AttendeeLimit", 20);
 

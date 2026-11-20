@@ -10,7 +10,6 @@ import java.util.Calendar;
 public class Event {
 
     private String eventName;
-    private String organizerId;
     private String location;
     private String placeId;
     private Calendar dateTime;
@@ -24,8 +23,6 @@ public class Event {
      * This is a constructor for the Event class
      * @param eventName
      * This is the String of the event name
-     * @param organizerId
-     * This is the String of the organizer id
      * @param location
      * this is the String of the event location/address
      * @param dateTime
@@ -43,8 +40,7 @@ public class Event {
      * @param placeId
      * this is the placeId provided by google places of the address
      */
-    public Event (String eventName, String organizerId, String location, Calendar dateTime, Integer attendeeLimit, Uri eventPoster, String description, Boolean geoLocOn, String eventID, String placeId){
-        this.organizerId = organizerId;
+    public Event (String eventName, String location, Calendar dateTime, Integer attendeeLimit, Uri eventPoster, String description, Boolean geoLocOn, String eventID, String placeId){
         this.eventName = eventName;
         this.location = location;
         this.dateTime = dateTime;
@@ -69,15 +65,6 @@ public class Event {
     public void setEventName(String eventName)
     {
         this.eventName = eventName;
-    }
-    /**
-     * This is a setter for the organizerId
-     * @param organizerId
-     * This is the String of the organizerId the caller wants to set
-     */
-    public void setOrganizerId(String organizerId)
-    {
-        this.organizerId = organizerId;
     }
     /**
      * This is a setter for the location
@@ -142,15 +129,6 @@ public class Event {
      */
     public void setPlaceId(String placeId) {
         this.placeId = placeId;
-    }
-    /**
-     *This is a getter for the organizerId
-     * @return
-     * This returns a String of the organizerId
-     */
-
-    public String getOrganizerId(){
-        return organizerId;
     }
     /**
      *This is a getter for the eventName

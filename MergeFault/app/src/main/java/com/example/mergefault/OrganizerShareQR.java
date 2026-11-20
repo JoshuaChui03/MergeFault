@@ -33,7 +33,6 @@ public class OrganizerShareQR extends AppCompatActivity {
     private ImageView homeButton;
     private String eventId;
     private String parentActivity;
-    private String organizerId;
     private EventMediaRepository eventMediaRepository;
     private Bitmap checkInBitmap;
     private Bitmap promoteBitmap;
@@ -54,10 +53,9 @@ public class OrganizerShareQR extends AppCompatActivity {
         cancelButton = findViewById(R.id.cancelButton);
         homeButton = findViewById(R.id.logoImgView);
 
-        // Receive eventId and organizerId from the previous activity
+        // Receive eventId from the previous activity
         Intent intent = getIntent();
         eventId = intent.getStringExtra("EventId");
-        organizerId = intent.getStringExtra("OrganizerID");
         parentActivity = intent.getStringExtra("ParentActivity");
 
         eventMediaRepository = new EventMediaRepository();
@@ -119,7 +117,6 @@ public class OrganizerShareQR extends AppCompatActivity {
                 if (Objects.equals(parentActivity, "OrganizerEventOptions")) {
                     Intent intent = new Intent(OrganizerShareQR.this, OrganizerEventOptions.class);
                     intent.putExtra("EventId", eventId);
-                    intent.putExtra("OrganizerID", organizerId);
                     startActivity(intent);
                     finish();
                 } else {
@@ -137,7 +134,6 @@ public class OrganizerShareQR extends AppCompatActivity {
                 if (Objects.equals(parentActivity, "OrganizerEventOptions")) {
                     Intent intent = new Intent(OrganizerShareQR.this, OrganizerEventOptions.class);
                     intent.putExtra("EventId", eventId);
-                    intent.putExtra("OrganizerID", organizerId);
                     startActivity(intent);
                     finish();
                 } else {

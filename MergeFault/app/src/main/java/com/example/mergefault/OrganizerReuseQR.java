@@ -24,7 +24,6 @@ import java.util.ArrayList;
 public class OrganizerReuseQR extends AppCompatActivity {
 
     private String eventId;
-    private String organizerId;
     private Uri selectedImage;
 
     private EventMediaRepository eventMediaRepository;
@@ -48,7 +47,6 @@ public class OrganizerReuseQR extends AppCompatActivity {
 
         Intent intent = getIntent();
         eventId = intent.getStringExtra("EventId");
-        organizerId = intent.getStringExtra("OrganizerID");
         selectedImage = intent.getData();
 
         eventRepository = new EventRepository();
@@ -241,7 +239,6 @@ public class OrganizerReuseQR extends AppCompatActivity {
         }
 
         intent.putExtra("EventId", eventId);
-        intent.putExtra("OrganizerID", organizerId);
 
         startActivity(intent);
         finish();

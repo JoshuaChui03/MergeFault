@@ -123,7 +123,6 @@ public class OrganizerSendNotificationTest {
         event.put("EventPoster", "http://image.com/image");
         event.put("GeoLocOn", true);
         event.put("Location", "Test Location");
-        event.put("OrganizerID", "ID");
         event.put("OwnerUid", user.getUid());
         event.put("Status", "published");
         event.put("AttendeeLimit", 20);

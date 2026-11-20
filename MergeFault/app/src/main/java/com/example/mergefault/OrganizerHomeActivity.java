@@ -2,7 +2,6 @@ package com.example.mergefault;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -18,7 +17,6 @@ public class OrganizerHomeActivity extends AppCompatActivity {
     private Button createNewEventButton;
     private Button viewMyEvents;
     private ImageView homeButton;
-    private String organizerIDString;
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -29,17 +27,12 @@ public class OrganizerHomeActivity extends AppCompatActivity {
         viewMyEvents = findViewById(R.id.viewMyEventsButton);
         homeButton = findViewById(R.id.imageView);
 
-        // Get the unique identifier for the organizer's device
-        organizerIDString = Settings.Secure.getString(getContentResolver(),Settings.Secure.ANDROID_ID);
-
         // Set click listener for "Create New Event" button
         createNewEventButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 // Start OrganizerAddEventActivity to create a new event
                 Intent intent = new Intent(OrganizerHomeActivity.this, OrganizerAddEventActivity.class);
-                // Passing unique unique identifier for the organizer's device through intent
-                intent.putExtra("OrganizerID", organizerIDString);
                 startActivity(intent);
                 finish();
             }
@@ -61,8 +54,6 @@ public class OrganizerHomeActivity extends AppCompatActivity {
             public void onClick(View v) {
                 // Start OrganizerViewEvents activity to view existing events
                 Intent intent = new Intent(OrganizerHomeActivity.this, OrganizerViewEventsActivity.class);
-                // Passing unique unique identifier for the organizer's device through intent
-                intent.putExtra("OrganizerID", organizerIDString);
                 startActivity(intent);
                 finish();
             }

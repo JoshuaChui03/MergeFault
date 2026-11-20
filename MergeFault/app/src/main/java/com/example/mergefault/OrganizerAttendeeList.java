@@ -26,7 +26,6 @@ public class OrganizerAttendeeList extends AppCompatActivity{
     private AttendeeRepository attendeeRepository;
     private AttendeeRepository.Subscription attendeeSubscription;
     private String eventId;
-    private String organizerId;
     private ArrayList<Attendee> attendees;
     private AttendeeArrayAdapter attendeeArrayAdapter;
     private ListView attendeeList;
@@ -46,10 +45,9 @@ public class OrganizerAttendeeList extends AppCompatActivity{
         cancelButton = findViewById(R.id.cancelButton);
         homeButton = findViewById(R.id.imageView);
 
-        // Receive organizerId and eventId from previous activity
+        // Receive eventId from previous activity
         Intent receiverIntent = getIntent();
         eventId = receiverIntent.getStringExtra("EventId");
-        organizerId = receiverIntent.getStringExtra("OrganizerID");
 
         // Access attendee data through the shared repository.
         attendeeRepository = new AttendeeRepository();
@@ -109,7 +107,6 @@ public class OrganizerAttendeeList extends AppCompatActivity{
             public void handleOnBackPressed() {
                 Intent intent = new Intent(OrganizerAttendeeList.this, OrganizerEventOptions.class);
                 intent.putExtra("EventId", eventId);
-                intent.putExtra("OrganizerID", organizerId);
                 startActivity(intent);
                 finish();
             }
@@ -122,7 +119,6 @@ public class OrganizerAttendeeList extends AppCompatActivity{
             public void onClick(View v) {
                 Intent intent = new Intent(OrganizerAttendeeList.this, OrganizerEventOptions.class);
                 intent.putExtra("EventId", eventId);
-                intent.putExtra("OrganizerID", organizerId);
                 startActivity(intent);
                 finish();
             }

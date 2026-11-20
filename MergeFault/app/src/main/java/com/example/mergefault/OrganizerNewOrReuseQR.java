@@ -26,7 +26,6 @@ public class OrganizerNewOrReuseQR extends AppCompatActivity {
     private ImageView homeButton;
 
     private String eventId;
-    private String organizerId;
     private Uri selectedImage;
 
     private EventRepository eventRepository;
@@ -44,7 +43,6 @@ public class OrganizerNewOrReuseQR extends AppCompatActivity {
         Intent intent = getIntent();
         selectedImage = intent.getData();
         eventId = intent.getStringExtra("EventId");
-        organizerId = intent.getStringExtra("OrganizerID");
 
         eventRepository = new EventRepository();
 
@@ -91,11 +89,6 @@ public class OrganizerNewOrReuseQR extends AppCompatActivity {
             reuseIntent.putExtra(
                     "EventId",
                     eventId
-            );
-
-            reuseIntent.putExtra(
-                    "OrganizerID",
-                    organizerId
             );
 
             startActivity(reuseIntent);
@@ -151,11 +144,6 @@ public class OrganizerNewOrReuseQR extends AppCompatActivity {
                             OrganizerNewOrReuseQR.this,
                             OrganizerAddEventActivity.class
                     );
-
-            addEventIntent.putExtra(
-                    "OrganizerID",
-                    organizerId
-            );
 
             startActivity(addEventIntent);
             finish();

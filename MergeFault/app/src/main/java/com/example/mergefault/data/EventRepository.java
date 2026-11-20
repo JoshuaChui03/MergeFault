@@ -204,7 +204,6 @@ public class EventRepository {
         data.put("eventName", event.getEventName());
         data.put("description", event.getDescription());
         data.put("geoLocOn", event.getGeoLocOn());
-        data.put("organizerId", event.getOrganizerId());
 
         return authRepository
                 .getOrCreateUserId()
@@ -445,7 +444,6 @@ public class EventRepository {
     private Event getEventFromDocument(DocumentSnapshot document) {
         Event event = new Event();
         event.setEventName(document.getString("EventName"));
-        event.setOrganizerId(document.getString("OrganizerID"));
         event.setLocation(document.getString("Location"));
         event.setPlaceId(document.getString("PlaceID"));
 

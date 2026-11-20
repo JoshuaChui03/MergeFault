@@ -68,7 +68,6 @@ public class OrganizerEditEventActivity extends AppCompatActivity
     private EditText eventNameEditText;
 
     private String eventName;
-    private String organizerId;
     private String location;
     private String placeId;
     private String description;
@@ -140,9 +139,6 @@ public class OrganizerEditEventActivity extends AppCompatActivity
 
         eventId =
                 receiverIntent.getStringExtra("EventId");
-
-        organizerId =
-                receiverIntent.getStringExtra("OrganizerID");
 
         eventRepository =
                 new EventRepository();
@@ -323,11 +319,6 @@ public class OrganizerEditEventActivity extends AppCompatActivity
                                 (Calendar)
                                         event.getDateTime()
                                                 .clone();
-                    }
-
-                    if (organizerId == null) {
-                        organizerId =
-                                event.getOrganizerId();
                     }
 
                     populateEventFields();
@@ -731,11 +722,6 @@ public class OrganizerEditEventActivity extends AppCompatActivity
         intent.putExtra(
                 "EventId",
                 eventId
-        );
-
-        intent.putExtra(
-                "OrganizerID",
-                organizerId
         );
 
         startActivity(intent);

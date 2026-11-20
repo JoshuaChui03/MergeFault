@@ -33,9 +33,6 @@ public class OrganizerEventNotification extends AppCompatActivity {
         String eventId =
                 receiverIntent.getStringExtra("EventId");
 
-        String organizerId =
-                receiverIntent.getStringExtra("OrganizerID");
-
         eventRepository = new EventRepository();
 
         setText = findViewById(R.id.setText);
@@ -79,11 +76,6 @@ public class OrganizerEventNotification extends AppCompatActivity {
                     intent.putExtra(
                             "EventId",
                             eventId
-                    );
-
-                    intent.putExtra(
-                            "OrganizerID",
-                            organizerId
                     );
 
                     startActivity(intent);

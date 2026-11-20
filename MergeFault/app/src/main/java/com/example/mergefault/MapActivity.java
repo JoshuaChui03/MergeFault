@@ -35,7 +35,6 @@ public class MapActivity extends AppCompatActivity implements OnMapReadyCallback
 
     private String placeId;
     private String eventId;
-    private String organizerId;
     private GoogleMap googleMap;
     private PlacesClient placesClient;
     private AttendeeRepository attendeeRepository;
@@ -52,7 +51,6 @@ public class MapActivity extends AppCompatActivity implements OnMapReadyCallback
         Intent intent = getIntent();
         placeId = intent.getStringExtra("placeID");
         eventId = intent.getStringExtra("EventId");
-        organizerId = intent.getStringExtra("OrganizerID");
 
         SupportMapFragment mapFragment =
                 (SupportMapFragment) getSupportFragmentManager()
@@ -75,7 +73,6 @@ public class MapActivity extends AppCompatActivity implements OnMapReadyCallback
                                 OrganizerEventOptions.class
                         );
                         backIntent.putExtra("EventId", eventId);
-                        backIntent.putExtra("OrganizerID", organizerId);
                         startActivity(backIntent);
                         finish();
                     }

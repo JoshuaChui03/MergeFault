@@ -85,7 +85,6 @@ public class AdminTest {
         event.put("EventPoster", null);
         event.put("GeoLocOn", true);
         event.put("Location", "Test Location");
-        event.put("OrganizerID", "admin-test-organizer");
         event.put("AttendeeLimit", 20);
 
         DocumentReference eventRef =
