@@ -1,6 +1,8 @@
 rules_version = '2';
 
-// Production rules. Do not replace these with firestore.test.rules.
+// Strict reference rules. This baseline was deployed previously, but is no
+// longer referenced by firebase.json for demo-only development.
+// Never replace deployed rules with *.demo.rules or *.test.rules.
 // Client-side writes to events and memberships are handled by callable
 // Cloud Functions, which independently validate Firebase Authentication.
 service cloud.firestore {

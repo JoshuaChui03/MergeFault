@@ -1,6 +1,7 @@
 rules_version = '2';
 
-// Production rules. The unrestricted storage.test.rules are emulator-only.
+// Strict reference rules. Previously deployed; not auto-deployed by the
+// demo-only firebase.json. Both *.demo.rules and *.test.rules are local-only.
 // Profile images are named after the authenticated attendee UID.
 // The profile document must exist before uploading its image.
 service firebase.storage {

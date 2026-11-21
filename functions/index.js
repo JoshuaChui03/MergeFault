@@ -18,6 +18,7 @@ setGlobalOptions({
 
 const eventCommands = require("./eventCommands");
 const attendeeCommands = require("./attendeeCommands");
+const demoAdmin = require("./demoAdmin");
 
 exports.createDraftEvent = eventCommands.createDraftEvent;
 exports.updateEventPoster = eventCommands.updateEventPoster;
@@ -34,6 +35,11 @@ exports.checkInToEvent = eventCommands.checkInToEvent;
 exports.deleteEvent = eventCommands.deleteEvent;
 exports.sendEventNotification = eventCommands.sendEventNotification;
 exports.deleteAttendee = attendeeCommands.deleteAttendee;
+
+// In production, these callables fail closed.
+// Only the local emulator can grant demo admin claims.
+exports.activateDemoAdmin = demoAdmin.activateDemoAdmin;
+exports.deactivateDemoAdmin = demoAdmin.deactivateDemoAdmin;
 
 exports.notifyOrganizerOnSignup = onDocumentCreated(
     "events/{eventId}/attendees/{attendeeId}",

@@ -15,11 +15,5 @@
         "npm --prefix \"$RESOURCE_DIR\" run lint"
       ]
     }
-  ],
-  "firestore": {
-    "rules": "MergeFault/firestore.rules"
-  },
-  "storage": {
-    "rules": "MergeFault/storage.rules"
-  }
+  ]
 }

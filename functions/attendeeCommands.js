@@ -71,11 +71,8 @@ exports.deleteAttendee = onCall(async (request) => {
   const uid = requireAuthenticatedUid(request);
   const debugAdminOverride =
     request.data && request.data.debugAdminOverride === true;
-  if (debugAdminOverride && !process.env.FIRESTORE_EMULATOR_HOST) {
-    throw new HttpsError(
-        "permission-denied",
-        "The admin override is available only in the local emulator.",
-    );
+  if (debugAdminOverride) {
+    require("./demoAdmin").requireLocalDemoAdmin(request);
   }
   const attendeeId = debugAdminOverride ?
     requireString(request.data, "attendeeId") : uid;

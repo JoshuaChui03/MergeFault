@@ -1,0 +1,70 @@
+rules_version = '2';
+
+// EMULATOR DEMO ONLY. NEVER DEPLOY THIS FILE.
+// Owner-only uploads and private QR code rules mirror the restrictive baseline.
+// A password-gated demoAdmin claim allows the debug admin screens to read/delete
+// posters and profile images. Only use these demo rules on a local emulator.
+// Profile image uploads still require the authenticated UID and an existing
+// attendee document.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isDemoAdmin() {
+      return signedIn() && 'demoAdmin' in request.auth.token &&
+        'demoAdminExpiresAt' in request.auth.token &&
+        request.auth.token.demoAdmin == true &&
+        request.time.toMillis() < request.auth.token.demoAdminExpiresAt;
+    }
+
+    function ownsEvent(eventId) {
+      return signedIn() &&
+        firestore.get(/databases/(default)/documents/events/$(eventId))
+          .data.OwnerUid == request.auth.uid;
+    }
+
+    function ownsAttendee(attendeeUid) {
+      return signedIn() && request.auth.uid == attendeeUid &&
+        firestore.exists(/databases/(default)/documents/attendees/$(attendeeUid));
+    }
+
+    function idFromImageFilename(filename) {
+      return filename.split('\\.')[0];
+    }
+
+    match /eventPosters/{filename} {
+      // Wildcards must occupy the entire path segment. Extract the event ID
+      // from the validated filename instead of matching '{eventId}.jpg'.
+      // DEBUG ADMIN: read/delete posters regardless of event ownership.
+      allow read: if filename.matches('[^.]+\\.jpg') &&
+        (isDemoAdmin() || ownsEvent(idFromImageFilename(filename)) ||
+          (signedIn() && firestore.get(
+            /databases/(default)/documents/events/$(idFromImageFilename(filename))
+          ).data.Status == 'published'));
+      allow delete: if filename.matches('[^.]+\\.jpg') &&
+        (isDemoAdmin() || ownsEvent(idFromImageFilename(filename)));
+      allow create, update: if filename.matches('[^.]+\\.jpg') &&
+        ownsEvent(idFromImageFilename(filename));
+    }
+
+    match /QRCodes/CheckIn/{filename} {
+      allow read, write: if filename.matches('[^.]+\\.png') &&
+        ownsEvent(idFromImageFilename(filename));
+    }
+
+    match /QRCodes/Promotion/{filename} {
+      allow read, write: if filename.matches('[^.]+\\.png') &&
+        ownsEvent(idFromImageFilename(filename));
+    }
+
+    match /attendeeProfileImages/{filename} {
+      // DEBUG ADMIN: preview/delete other users' profile photos.
+      allow read, delete: if filename.matches('[^.]+\\.jpg') &&
+        (isDemoAdmin() || ownsAttendee(idFromImageFilename(filename)));
+      allow create, update: if filename.matches('[^.]+\\.jpg') &&
+        ownsAttendee(idFromImageFilename(filename));
+    }
+  }
+}

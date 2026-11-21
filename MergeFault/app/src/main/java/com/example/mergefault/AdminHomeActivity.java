@@ -5,10 +5,12 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
+import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import com.example.mergefault.data.DemoAdminRepository;
 
 /**
  * This activity shows the admin what actions available to them and directs them to the subsequent activity
@@ -21,6 +23,7 @@ public class AdminHomeActivity extends AppCompatActivity{
     private Button manageProfiles;
     private Button manageImages;
     private ImageView homeButton;
+    private boolean exitPending;
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState){
         super.onCreate(savedInstanceState);
@@ -66,9 +69,7 @@ public class AdminHomeActivity extends AppCompatActivity{
         OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                Intent intent = new Intent(AdminHomeActivity.this, MainActivity.class);
-                startActivity(intent);
-                finish();
+                exitAdmin();
             }
         };
         AdminHomeActivity.this.getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
@@ -77,10 +78,26 @@ public class AdminHomeActivity extends AppCompatActivity{
         homeButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Intent intent = new Intent(AdminHomeActivity.this, MainActivity.class);
-                startActivity(intent);
-                finish();
+                exitAdmin();
             }
         });
+    }
+    /** Revokes the emulator claim before returning to the normal app. */
+    private void exitAdmin() {
+        if (exitPending) {
+            return;
+        }
+        exitPending = true;
+        new DemoAdminRepository().lock()
+                .addOnSuccessListener(unused -> {
+                    startActivity(new Intent(this, MainActivity.class));
+                    finish();
+                })
+                .addOnFailureListener(error -> {
+                    exitPending = false;
+                    Toast.makeText(this,
+                            "Could not sign out of demo admin. Try again.",
+                            Toast.LENGTH_LONG).show();
+                });
     }
 }

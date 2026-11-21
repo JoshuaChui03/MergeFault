@@ -78,7 +78,7 @@ public class NotificationRepositoryTest {
 
     @After
     public void cleanup() throws Exception {
-        // Android integration tests use firebase.local.json's permissive rules.
+        // Instrumented tests use firebase.instrumentation.json's permissive rules.
         for (DocumentReference document : createdDocuments) {
             Tasks.await(document.delete(), TIMEOUT_SECONDS, TimeUnit.SECONDS);
         }

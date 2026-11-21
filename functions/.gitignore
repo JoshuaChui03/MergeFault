@@ -1,2 +1,5 @@
 node_modules/
 *.local
+
+# Local Firebase emulator credentials
+.env.local

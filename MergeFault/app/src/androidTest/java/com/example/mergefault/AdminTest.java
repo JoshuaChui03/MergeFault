@@ -16,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.LargeTest;
 
 import com.google.android.gms.tasks.Tasks;
+import com.example.mergefault.data.DemoAdminRepository;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -61,6 +62,10 @@ public class AdminTest {
 
     @Before
     public void setUp() throws Exception {
+        // An administrator must carry a real Auth claim even in the local
+        // emulator; the old unrestricted debug deletion override is gone.
+        Tasks.await(new DemoAdminRepository().unlock("demo1234"),
+                20, TimeUnit.SECONDS);
         db = FirebaseFirestore.getInstance();
         storage = FirebaseStorage.getInstance();
         clearTestData();
@@ -68,7 +73,12 @@ public class AdminTest {
 
     @After
     public void tearDown() throws Exception {
-        clearTestData();
+        try {
+            clearTestData();
+        } finally {
+            Tasks.await(new DemoAdminRepository().lock(),
+                    20, TimeUnit.SECONDS);
+        }
     }
 
     @Test

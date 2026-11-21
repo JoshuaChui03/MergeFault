@@ -1025,12 +1025,7 @@ exports.deleteEvent = onCall(async (request) => {
   const eventData = eventSnapshot.data();
 
   if (debugAdminOverride) {
-    if (!process.env.FIRESTORE_EMULATOR_HOST) {
-      throw new HttpsError(
-          "permission-denied",
-          "The admin override is available only in the local emulator.",
-      );
-    }
+    require("./demoAdmin").requireLocalDemoAdmin(request);
   } else {
     requireOwner(eventData, uid, "event");
   }

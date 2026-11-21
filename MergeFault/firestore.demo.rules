@@ -1,0 +1,116 @@
+rules_version = '2';
+
+// EMULATOR DEMO ONLY. NEVER DEPLOY THIS FILE.
+// Normal client permissions mirror the restrictive baseline. The admin UI
+// needs broad lists and limited image resets, authorized by the demoAdmin
+// custom claim issued by an emulator-only, password-gated callable function.
+// Event/membership commands still go through authenticated Cloud Functions.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isDemoAdmin() {
+      return signedIn() && 'demoAdmin' in request.auth.token &&
+        'demoAdminExpiresAt' in request.auth.token &&
+        request.auth.token.demoAdmin == true &&
+        request.time.toMillis() < request.auth.token.demoAdminExpiresAt;
+    }
+
+    function owns(data) {
+      return signedIn() && data.OwnerUid == request.auth.uid;
+    }
+
+    function ownsEvent(eventId) {
+      return signedIn() &&
+        get(/databases/$(database)/documents/events/$(eventId))
+          .data.OwnerUid == request.auth.uid;
+    }
+
+    // The attendee's document ID IS their Firebase Authentication UID.
+    function ownsAttendee(attendeeUid) {
+      return signedIn() && attendeeUid == request.auth.uid;
+    }
+
+    match /events/{eventId} {
+      // Admins can read/list any event; normal users may only read published
+      // events or those they own (queries must constrain corresponding fields).
+      allow get, list: if isDemoAdmin() || (signedIn() &&
+        (resource.data.Status == 'published' || owns(resource.data)));
+      allow create, delete: if false;
+      // DEBUG ADMIN: clearing an event poster URL is the only direct
+      // cross-owner event-document update permitted by this file.
+      allow update: if isDemoAdmin() &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['EventPoster']) &&
+        request.resource.data.EventPoster == null;
+
+      match /attendees/{attendeeId} {
+        // Organizers can see their own event's attendee list; participants
+        // can check their own membership. Commands use Cloud Functions.
+        allow get, list: if ownsEvent(eventId) || ownsAttendee(attendeeId);
+        allow create, update, delete: if false;
+      }
+
+      match /notificationRequests/{requestId} {
+        allow read, write: if false;
+      }
+    }
+
+    // Only these profile fields may be submitted directly by the Android app.
+    // Membership lists and deletion state are managed by Cloud Functions.
+    function editableAttendeeFields() {
+      return ['AttendeeName', 'AttendeePhoneNumber', 'AttendeeEmail',
+        'AttendeeProfile', 'geoLocChecked', 'notifChecked'];
+    }
+
+    match /attendees/{attendeeId} {
+      allow get: if ownsAttendee(attendeeId) || isDemoAdmin();
+      // Only the password-unlocked emulator admin can list all profiles.
+      allow list: if isDemoAdmin();
+      allow create: if ownsAttendee(attendeeId) &&
+        request.resource.data.keys().hasOnly(editableAttendeeFields());
+      allow update: if (
+        ownsAttendee(attendeeId) &&
+        // Server-managed fields survive legitimate profile updates.
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(editableAttendeeFields())
+      ) || (
+        isDemoAdmin() &&
+        // DEBUG ADMIN: delete an unrelated user's profile image URL,
+        // without permitting changes to name, membership, or ownership.
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['AttendeeProfile']) &&
+        request.resource.data.AttendeeProfile == null
+      );
+      // Account deletion is performed by a callable Function.
+      allow delete: if false;
+    }
+
+    // The Firebase Auth UID, not the FCM device token, scopes notification
+    // history. Clients can only append well-formed records to their own list.
+    // The parent document is never read or written by the app.
+    match /notifications/{ownerUid} {
+      allow read, write: if false;
+
+      match /allnotifications/{notificationId} {
+        allow get, list: if signedIn() && request.auth.uid == ownerUid;
+        allow create: if signedIn() && request.auth.uid == ownerUid &&
+          request.resource.data.keys().hasAll(['OwnerUid', 'title', 'message']) &&
+          request.resource.data.keys().hasOnly(['OwnerUid', 'title', 'message']) &&
+          request.resource.data.OwnerUid == ownerUid &&
+          request.resource.data.title is string &&
+          request.resource.data.title.size() <= 200 &&
+          request.resource.data.message is string &&
+          request.resource.data.message.size() <= 4000;
+        allow update, delete: if false;
+      }
+    }
+
+    // QR reuse inventory is managed by trusted Cloud Functions.
+    match /reusableQrCodes/{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

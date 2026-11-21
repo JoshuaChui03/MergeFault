@@ -2,12 +2,17 @@ package com.example.mergefault;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.text.InputType;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.app.AlertDialog;
 
 import com.example.mergefault.data.AuthRepository;
+import com.example.mergefault.data.DemoAdminRepository;
 import com.google.android.libraries.places.api.Places;
 
 /**
@@ -19,6 +24,7 @@ public class MainActivity extends AppCompatActivity {
     private Button organizerButton;
     private Button adminButton;
     private AuthRepository authRepository;
+    private boolean adminLoginPending;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -92,15 +98,52 @@ public class MainActivity extends AppCompatActivity {
             adminButton.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    Intent intent = new Intent(
-                            MainActivity.this,
-                            AdminHomeActivity.class
-                    );
-                    startActivity(intent);
+                    showAdminPasswordDialog();
                 }
             });
         } else {
             adminButton.setVisibility(View.GONE);
         }
+    }
+    /** Unlocks an emulator-only admin claim without replacing the attendee UID. */
+    private void showAdminPasswordDialog() {
+        if (adminLoginPending) {
+            return;
+        }
+
+        EditText password = new EditText(this);
+        password.setSingleLine(true);
+        password.setInputType(InputType.TYPE_CLASS_TEXT |
+                InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        password.setHint("Demo admin password");
+        int padding = (int) (20 * getResources().getDisplayMetrics().density);
+        password.setPadding(padding, padding, padding, padding);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Demo administrator")
+                .setMessage("Enter the local emulator admin password.")
+                .setView(password)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Unlock", (dialog, which) -> {
+                    adminLoginPending = true;
+                    new DemoAdminRepository()
+                            .unlock(password.getText().toString())
+                            .addOnSuccessListener(unused -> {
+                                adminLoginPending = false;
+                                startActivity(new Intent(
+                                        MainActivity.this,
+                                        AdminHomeActivity.class
+                                ));
+                            })
+                            .addOnFailureListener(error -> {
+                                adminLoginPending = false;
+                                Toast.makeText(this,
+                                        "Admin access denied. Check the " +
+                                                "password and local emulators.",
+                                        Toast.LENGTH_LONG).show();
+                                Log.w("DemoAdmin", "Admin unlock failed", error);
+                            });
+                })
+                .show();
     }
 }

@@ -1,7 +1,8 @@
 rules_version = '2';
 
 // TEST ONLY.
-// Loaded by firebase.test.json for local instrumentation tests.
+// Used by firebase.instrumentation.json and nested Android firebase.test.json
+// for instrumentation test fixture setup.
 // Do not deploy these rules to production.
 service firebase.storage {
   match /b/{bucket}/o {

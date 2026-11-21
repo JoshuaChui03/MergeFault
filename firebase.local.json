@@ -14,10 +14,10 @@
     }
   ],
   "firestore": {
-    "rules": "MergeFault/firestore.test.rules"
+    "rules": "MergeFault/firestore.demo.rules"
   },
   "storage": {
-    "rules": "MergeFault/storage.test.rules"
+    "rules": "MergeFault/storage.demo.rules"
   },
   "emulators": {
     "auth": {
