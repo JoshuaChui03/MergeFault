@@ -16,12 +16,12 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import com.example.mergefault.data.AttendeeRepository;
+import com.example.mergefault.data.AuthRepository;
+import com.example.mergefault.data.EventRepository;
+import com.example.mergefault.data.MessagingRepository;
 import com.google.android.gms.tasks.OnCompleteListener;
 import com.google.android.gms.tasks.Task;
-import com.google.firebase.messaging.FirebaseMessaging;
-import com.example.mergefault.data.AuthRepository;
-import com.example.mergefault.data.AttendeeRepository;
-import com.example.mergefault.data.EventRepository;
 import com.squareup.picasso.Picasso;
 
 import java.util.Date;
@@ -36,6 +36,7 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
     private String parentActivity;
     private AttendeeRepository attendeeRepository;
     private EventRepository eventRepository;
+    private MessagingRepository messagingRepository;
     private TextView location;
     private TextView description;
     private TextView time;
@@ -76,6 +77,7 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
 
         attendeeRepository = new AttendeeRepository();
         eventRepository = new EventRepository();
+        messagingRepository = new MessagingRepository();
 
         // Loads profile image
         loadProfileImage();
@@ -266,7 +268,7 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
      * to receive notifications about the event.
      */
     public void SubscribeAttendee(){
-        FirebaseMessaging.getInstance().subscribeToTopic(eventId)
+        messagingRepository.subscribeToAttendeeEvent(eventId)
                 .addOnCompleteListener(new OnCompleteListener<Void>() {
                     @Override
                     public void onComplete(@NonNull Task<Void> task) {

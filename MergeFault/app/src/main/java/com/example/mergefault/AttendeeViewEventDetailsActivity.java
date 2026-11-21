@@ -16,8 +16,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
 
 import com.example.mergefault.data.EventRepository;
+import com.example.mergefault.data.MessagingRepository;
 import com.google.android.gms.tasks.Task;
-import com.google.firebase.messaging.FirebaseMessaging;
 import com.squareup.picasso.Picasso;
 
 
@@ -28,6 +28,7 @@ import com.squareup.picasso.Picasso;
 public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
     private String eventId;
     private EventRepository eventRepository;
+    private MessagingRepository messagingRepository;
     private TextView location;
     private TextView description;
     private TextView time;
@@ -62,6 +63,7 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
         sharedPreferences = getSharedPreferences("UserProfile", Context.MODE_PRIVATE);
 
         eventRepository = new EventRepository();
+        messagingRepository = new MessagingRepository();
 
         // Load only the selected event through the repository.
         eventRepository
@@ -125,11 +127,11 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
             Task<Void> topicTask;
 
             if (notificationsEnabled) {
-                topicTask = FirebaseMessaging.getInstance()
-                        .subscribeToTopic(eventId);
+                topicTask = messagingRepository
+                        .subscribeToAttendeeEvent(eventId);
             } else {
-                topicTask = FirebaseMessaging.getInstance()
-                        .unsubscribeFromTopic(eventId);
+                topicTask = messagingRepository
+                        .unsubscribeFromAttendeeEvent(eventId);
             }
 
             // Prevent repeated taps while Firebase updates the topic subscription.
@@ -199,8 +201,8 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
                 eventRepository
                         .withdrawAttendee(eventId)
                         .addOnSuccessListener(unused -> {
-                            FirebaseMessaging.getInstance()
-                                    .unsubscribeFromTopic(eventId);
+                            messagingRepository
+                                    .unsubscribeFromAttendeeEvent(eventId);
 
                             sharedPreferences.edit()
                                     .remove("notifications_" + eventId)
