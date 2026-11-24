@@ -13,6 +13,7 @@ import androidx.appcompat.app.AlertDialog;
 
 import com.example.mergefault.data.AuthRepository;
 import com.example.mergefault.data.DemoAdminRepository;
+import com.example.mergefault.data.PushRegistrationRepository;
 import com.google.android.libraries.places.api.Places;
 
 /**
@@ -42,12 +43,15 @@ public class MainActivity extends AppCompatActivity {
         authRepository = new AuthRepository();
         authRepository
                 .getOrCreateUserId()
-                .addOnSuccessListener(userId ->
-                        Log.d(
-                                "Auth",
-                                "Anonymous Firebase session established"
-                        )
-                )
+                .addOnSuccessListener(userId -> {
+                    Log.d("Auth", "Anonymous Firebase session established");
+                    // Non-blocking: FCM can fail when the device is offline.
+                    new PushRegistrationRepository().registerCurrentToken()
+                            .addOnFailureListener(error ->
+                                    Log.w("PushRegistration",
+                                            "Will retry token registration on next launch",
+                                            error));
+                })
                 .addOnFailureListener(error ->
                         Log.e(
                                 "Auth",

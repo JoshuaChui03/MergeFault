@@ -222,3 +222,16 @@ test('boolean-only legacy claims do not grant admin permissions', async () => {
   await assertFails(getDocs(collection(firestore, 'attendees')));
   await assertFails(getMetadata(ref(storage, 'eventPosters/draft-event.jpg')));
 });
+
+
+test('demo admin cannot read or overwrite private push registrations',
+    async () => {
+      const own = doc(dbFor(ownerUid), 'pushRegistrations', ownerUid);
+      const admin = doc(dbFor(adminUid, true), 'pushRegistrations', ownerUid);
+      await assertFails(getDoc(own));
+      await assertFails(setDoc(own, {fcmToken: 'forged-token'}));
+      await assertFails(getDoc(admin));
+      await assertFails(setDoc(admin, {fcmToken: 'forged-token'}));
+      await assertFails(getDocs(collection(dbFor(adminUid, true),
+          'pushRegistrations')));
+    });

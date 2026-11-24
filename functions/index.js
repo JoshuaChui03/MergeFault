@@ -19,6 +19,7 @@ setGlobalOptions({
 const eventCommands = require("./eventCommands");
 const attendeeCommands = require("./attendeeCommands");
 const demoAdmin = require("./demoAdmin");
+const pushRegistrations = require("./pushRegistrations");
 
 exports.createDraftEvent = eventCommands.createDraftEvent;
 exports.updateEventPoster = eventCommands.updateEventPoster;
@@ -40,6 +41,9 @@ exports.deleteAttendee = attendeeCommands.deleteAttendee;
 // Only the local emulator can grant demo admin claims.
 exports.activateDemoAdmin = demoAdmin.activateDemoAdmin;
 exports.deactivateDemoAdmin = demoAdmin.deactivateDemoAdmin;
+
+// Only authenticated users may register their own device token.
+exports.registerPushToken = pushRegistrations.registerPushToken;
 
 exports.notifyOrganizerOnSignup = onDocumentCreated(
     "events/{eventId}/attendees/{attendeeId}",

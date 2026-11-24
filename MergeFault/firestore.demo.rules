@@ -108,6 +108,12 @@ service cloud.firestore {
       }
     }
 
+    // Tokens are sensitive device identifiers. Only callable Cloud Functions
+    // using the Admin SDK may access push registrations, even in admin demo.
+    match /pushRegistrations/{userUid} {
+      allow read, write: if false;
+    }
+
     // QR reuse inventory is managed by trusted Cloud Functions.
     match /reusableQrCodes/{document=**} {
       allow read, write: if false;

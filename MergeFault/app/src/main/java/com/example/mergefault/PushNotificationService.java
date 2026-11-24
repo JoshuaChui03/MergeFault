@@ -12,6 +12,8 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
 
 import com.example.mergefault.data.NotificationRepository;
+import com.example.mergefault.data.AuthRepository;
+import com.example.mergefault.data.PushRegistrationRepository;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
 
@@ -21,6 +23,22 @@ import com.google.firebase.messaging.RemoteMessage;
  * This class extends FirebaseMessagingService to handle incoming messages and process them accordingly.
  */
 public class PushNotificationService extends FirebaseMessagingService {
+    /**
+     * FCM may rotate the token at any time. If anonymous Auth is not ready,
+     * MainActivity registers the latest token when the session starts.
+     */
+    @Override
+    public void onNewToken(@NonNull String token) {
+        super.onNewToken(token);
+        if (new AuthRepository().getCurrentUserId() == null) {
+            Log.d("PushRegistration", "Deferring token registration until Auth");
+            return;
+        }
+        new PushRegistrationRepository().registerToken(token)
+                .addOnFailureListener(error ->
+                        Log.w("PushRegistration", "Token refresh upload failed", error));
+    }
+
     /**
      * Called when a message is received from Firebase Cloud Messaging (FCM).
      * Processes the received message and displays a notification to the user.

@@ -225,3 +225,15 @@ test('notification history rejects invalid documents, edits and deletes',
       await assertFails(updateDoc(item, {message: 'Changed'}));
       await assertFails(deleteDoc(item));
     });
+
+
+test('push registrations cannot be accessed through client Firestore',
+    async () => {
+      const own = doc(signedIn(ownerUid), 'pushRegistrations', ownerUid);
+      const other = doc(signedIn(otherUid), 'pushRegistrations', ownerUid);
+      await assertFails(getDoc(own));
+      await assertFails(setDoc(own, {fcmToken: 'forged-token'}));
+      await assertFails(getDoc(other));
+      await assertFails(getDocs(collection(signedIn(ownerUid),
+          'pushRegistrations')));
+    });
