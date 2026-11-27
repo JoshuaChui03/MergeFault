@@ -1,8 +1,6 @@
 package com.example.mergefault;
 
-import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -16,8 +14,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
 
 import com.example.mergefault.data.EventRepository;
-import com.example.mergefault.data.MessagingRepository;
-import com.google.android.gms.tasks.Task;
 import com.squareup.picasso.Picasso;
 
 
@@ -28,7 +24,6 @@ import com.squareup.picasso.Picasso;
 public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
     private String eventId;
     private EventRepository eventRepository;
-    private MessagingRepository messagingRepository;
     private TextView location;
     private TextView description;
     private TextView time;
@@ -37,7 +32,6 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
     private SwitchCompat notifySwitch;
     private ImageView homeButton;
     private ImageView eventPosterImageView;
-    private SharedPreferences sharedPreferences;
     private ImageView notificationButton;
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -59,11 +53,7 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
         Intent intent = getIntent();
         eventId = intent.getStringExtra("eventId");
 
-        // Get shared preferences from device
-        sharedPreferences = getSharedPreferences("UserProfile", Context.MODE_PRIVATE);
-
         eventRepository = new EventRepository();
-        messagingRepository = new MessagingRepository();
 
         // Load only the selected event through the repository.
         eventRepository
@@ -114,61 +104,37 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
             }
         });
 
-        String notificationPreferenceKey = "notifications_" + eventId;
-
-        // Attendees are subscribed when they sign up, so default to ON.
-        notifySwitch.setChecked(
-                sharedPreferences.getBoolean(notificationPreferenceKey, true)
-        );
+        // Load the authoritative event membership setting from Firestore.
+        notifySwitch.setEnabled(false);
+        eventRepository.getEventNotificationPreference(eventId)
+                .addOnSuccessListener(enabled -> {
+                    notifySwitch.setChecked(enabled);
+                    notifySwitch.setEnabled(true);
+                })
+                .addOnFailureListener(error -> {
+                    Log.e("Notifications", "Failed to load event preference", error);
+                    Toast.makeText(this, "Could not load notification setting",
+                            Toast.LENGTH_SHORT).show();
+                });
 
         notifySwitch.setOnClickListener(v -> {
-            boolean notificationsEnabled = notifySwitch.isChecked();
-
-            Task<Void> topicTask;
-
-            if (notificationsEnabled) {
-                topicTask = messagingRepository
-                        .subscribeToAttendeeEvent(eventId);
-            } else {
-                topicTask = messagingRepository
-                        .unsubscribeFromAttendeeEvent(eventId);
-            }
-
-            // Prevent repeated taps while Firebase updates the topic subscription.
+            boolean enabled = notifySwitch.isChecked();
             notifySwitch.setEnabled(false);
-
-            topicTask.addOnCompleteListener(task -> {
-                notifySwitch.setEnabled(true);
-
-                if (task.isSuccessful()) {
-                    sharedPreferences.edit()
-                            .putBoolean(notificationPreferenceKey, notificationsEnabled)
-                            .apply();
-
-                    Toast.makeText(
-                            AttendeeViewEventDetailsActivity.this,
-                            notificationsEnabled
-                                    ? "Event notifications enabled"
-                                    : "Event notifications disabled",
-                            Toast.LENGTH_SHORT
-                    ).show();
-                } else {
-                    // Firebase failed, so restore the previous visual state.
-                    notifySwitch.setChecked(!notificationsEnabled);
-
-                    Toast.makeText(
-                            AttendeeViewEventDetailsActivity.this,
-                            "Unable to update notification preference",
-                            Toast.LENGTH_SHORT
-                    ).show();
-
-                    Log.e(
-                            "FCM",
-                            "Failed to update topic subscription",
-                            task.getException()
-                    );
-                }
-            });
+            eventRepository.setEventNotificationPreference(eventId, enabled)
+                    .addOnSuccessListener(unused -> {
+                        notifySwitch.setEnabled(true);
+                        Toast.makeText(this, enabled
+                                        ? "Event notifications enabled"
+                                        : "Event notifications disabled",
+                                Toast.LENGTH_SHORT).show();
+                    })
+                    .addOnFailureListener(error -> {
+                        notifySwitch.setChecked(!enabled);
+                        notifySwitch.setEnabled(true);
+                        Log.e("Notifications", "Failed to update preference", error);
+                        Toast.makeText(this, "Unable to update notification setting",
+                                Toast.LENGTH_SHORT).show();
+                    });
         });
 
         // Set click listener for the "Cancel" button
@@ -201,13 +167,6 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
                 eventRepository
                         .withdrawAttendee(eventId)
                         .addOnSuccessListener(unused -> {
-                            messagingRepository
-                                    .unsubscribeFromAttendeeEvent(eventId);
-
-                            sharedPreferences.edit()
-                                    .remove("notifications_" + eventId)
-                                    .apply();
-
                             Toast.makeText(
                                     getApplicationContext(),
                                     "Withdrew sign up",

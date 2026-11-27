@@ -41,12 +41,15 @@ public class NotificationRepositoryTest {
     }
 
     @Test
-    public void testAddNotificationUpdate_writesToSignedInUsersCollection()
+    public void testLoadsFromSignedInUsersCollection()
             throws Exception {
-        DocumentReference notificationRef = Tasks.await(
-                repository.addNotificationUpdate("Test Title", "Test Message"),
-                TIMEOUT_SECONDS, TimeUnit.SECONDS
-        );
+        DocumentReference notificationRef = notificationsRef.document();
+        java.util.Map<String, Object> data = new java.util.HashMap<>();
+        data.put("title", "Test Title");
+        data.put("message", "Test Message");
+        data.put("isRead", false);
+        Tasks.await(notificationRef.set(data), TIMEOUT_SECONDS,
+                TimeUnit.SECONDS);
         createdDocuments.add(notificationRef);
 
         assertEquals(notificationsRef.getPath(),
@@ -56,16 +59,17 @@ public class NotificationRepositoryTest {
         );
         assertEquals("Test Title", notification.getString("title"));
         assertEquals("Test Message", notification.getString("message"));
-        assertEquals(notificationsRef.getParent().getId(),
-                notification.getString("OwnerUid"));
+        assertEquals(false, notification.getBoolean("isRead"));
     }
 
     @Test
     public void testGetNotifications_includesNewNotification() throws Exception {
-        DocumentReference notificationRef = Tasks.await(
-                repository.addNotificationUpdate("Recent Title", "Recent Message"),
-                TIMEOUT_SECONDS, TimeUnit.SECONDS
-        );
+        DocumentReference notificationRef = notificationsRef.document();
+        java.util.Map<String, Object> data = new java.util.HashMap<>();
+        data.put("title", "Recent Title");
+        data.put("message", "Recent Message");
+        Tasks.await(notificationRef.set(data), TIMEOUT_SECONDS,
+                TimeUnit.SECONDS);
         createdDocuments.add(notificationRef);
 
         List<NotificationRepository.StoredNotification> results = Tasks.await(

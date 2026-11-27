@@ -11,7 +11,6 @@ import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
 import androidx.core.app.NotificationManagerCompat;
 
-import com.example.mergefault.data.NotificationRepository;
 import com.example.mergefault.data.AuthRepository;
 import com.example.mergefault.data.PushRegistrationRepository;
 import com.google.firebase.messaging.FirebaseMessagingService;
@@ -64,11 +63,7 @@ public class PushNotificationService extends FirebaseMessagingService {
             text = "";
         }
 
-        // Persist using the Firebase UID even if notification permission is off.
-        new NotificationRepository().addNotificationUpdate(title, text)
-                .addOnFailureListener(error ->
-                        Log.e("Notifications", "Failed to store notification", error)
-                );
+        // History is saved by Cloud Functions before FCM delivery.
 
         String channelId = "MESSAGE";
         NotificationChannel channel = new NotificationChannel(

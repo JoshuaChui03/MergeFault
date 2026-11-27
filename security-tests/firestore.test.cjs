@@ -167,65 +167,27 @@ test('client notification and QR-pool access is denied', async () => {
 });
 
 // Notification histories are keyed by Firebase Auth UID, not FCM tokens.
-test('owner can append and read their own notification history', async () => {
-  const db = signedIn(ownerUid);
-  const notification = doc(db, 'notifications', ownerUid,
-      'allnotifications', 'new-message');
-  await assertSucceeds(setDoc(notification, {
-    OwnerUid: ownerUid, title: 'Welcome', message: 'You have a new event',
-  }));
-  await assertSucceeds(getDoc(notification));
-  await assertSucceeds(getDocs(collection(db, 'notifications', ownerUid,
-      'allnotifications')));
+test('notification history is server-created and owner-readable', async () => {
+  const item = doc(signedIn(ownerUid), 'notifications', ownerUid,
+      'allnotifications', 'message');
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'notifications', ownerUid,
+        'allnotifications', 'message'), {
+      title: 'Update', message: 'Event starts soon', isRead: false,
+    });
+  });
+  await assertSucceeds(getDoc(item));
+  await assertSucceeds(getDocs(collection(signedIn(ownerUid),
+      'notifications', ownerUid, 'allnotifications')));
+  await assertFails(setDoc(doc(signedIn(ownerUid), 'notifications', ownerUid,
+      'allnotifications', 'spoof'), {title: 'Fake', message: 'Fake'}));
+  await assertSucceeds(updateDoc(item, {isRead: true}));
+  await assertFails(updateDoc(item, {message: 'Tampered'}));
+  await assertFails(updateDoc(item, {isRead: false}));
+  await assertFails(deleteDoc(item));
+  await assertFails(getDoc(doc(signedIn(otherUid), 'notifications', ownerUid,
+      'allnotifications', 'message')));
 });
-
-test('other users and anonymous users cannot read notification history',
-    async () => {
-      const ownDoc = doc(signedIn(ownerUid), 'notifications', ownerUid,
-          'allnotifications', 'private-message');
-      await assertSucceeds(setDoc(ownDoc, {
-        OwnerUid: ownerUid, title: 'Private', message: 'Only for owner',
-      }));
-      await assertFails(getDoc(doc(signedIn(otherUid), 'notifications',
-          ownerUid, 'allnotifications', 'private-message')));
-      await assertFails(getDocs(collection(signedIn(otherUid),
-          'notifications', ownerUid, 'allnotifications')));
-      await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),
-          'notifications', ownerUid, 'allnotifications', 'private-message')));
-    });
-
-test('other users cannot forge notification writes into owner history',
-    async () => {
-      await assertFails(setDoc(doc(signedIn(otherUid), 'notifications',
-          ownerUid, 'allnotifications', 'spoof'), {
-        OwnerUid: ownerUid, title: 'Spoofed', message: 'No access',
-      }));
-    });
-
-test('notification history rejects invalid documents, edits and deletes',
-    async () => {
-      const db = signedIn(ownerUid);
-      const item = doc(db, 'notifications', ownerUid,
-          'allnotifications', 'valid-message');
-      await assertFails(setDoc(doc(db, 'notifications', ownerUid,
-          'allnotifications', 'forged-owner'), {
-        OwnerUid: otherUid, title: 'Wrong owner', message: 'Denied',
-      }));
-      await assertFails(setDoc(doc(db, 'notifications', ownerUid,
-          'allnotifications', 'unexpected-field'), {
-        OwnerUid: ownerUid, title: 'Extras', message: 'Denied', isAdmin: true,
-      }));
-      await assertFails(setDoc(doc(db, 'notifications', ownerUid,
-          'allnotifications', 'oversized-message'), {
-        OwnerUid: ownerUid, title: 'Too large', message: 'a'.repeat(4001),
-      }));
-      await assertSucceeds(setDoc(item, {
-        OwnerUid: ownerUid, title: 'Valid', message: 'Saved',
-      }));
-      await assertFails(updateDoc(item, {message: 'Changed'}));
-      await assertFails(deleteDoc(item));
-    });
-
 
 test('push registrations cannot be accessed through client Firestore',
     async () => {

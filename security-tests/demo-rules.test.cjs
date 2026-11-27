@@ -235,3 +235,21 @@ test('demo admin cannot read or overwrite private push registrations',
       await assertFails(getDocs(collection(dbFor(adminUid, true),
           'pushRegistrations')));
     });
+
+
+test('demo admin cannot forge notifications or edit read content', async () => {
+  const path = ['notifications', otherUid, 'allnotifications', 'server-item'];
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), ...path), {
+      title: 'News', message: 'Original', isRead: false,
+    });
+  });
+  await assertFails(setDoc(doc(dbFor(adminUid, true),
+      'notifications', otherUid, 'allnotifications', 'new'), {
+    title: 'Fake', message: 'Forged', isRead: false,
+  }));
+  await assertFails(updateDoc(doc(dbFor(otherUid), ...path),
+      {message: 'Changed'}));
+  await assertSucceeds(updateDoc(doc(dbFor(otherUid), ...path),
+      {isRead: true}));
+});

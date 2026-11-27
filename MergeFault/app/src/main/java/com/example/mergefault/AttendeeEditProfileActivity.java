@@ -54,6 +54,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
     private String email;
     private Boolean geoLocChecked;
     private Boolean notifChecked;
+    private boolean loadingNotificationPreference = true;
     private String attendeeId;
     private ImageView notificationButton;
     private static final int LOCATION_PERMISSION_REQUEST_CODE = 1001;
@@ -166,6 +167,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
 
         // Set click listener for the "Notification Preference" button
         notifSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (loadingNotificationPreference) return;
             if (isChecked) {
                 requestNotificationPermission();
 
@@ -301,7 +303,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
      */
 
     /**
-     * this method loads profile data from SharedPreferences.
+     * Loads cached profile fields and the notification choice from Firestore.
      */
     private void loadProfileData() {
         name = sharedPreferences.getString("name", null);
@@ -310,7 +312,21 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         attendeeId = attendeeRepository.getCurrentAttendeeId();
         phonenumber = sharedPreferences.getString("phonenumber", null);
         geoLocChecked = sharedPreferences.getBoolean("geoLocChecked", false);
-        notifChecked = sharedPreferences.getBoolean("notifSwitchChecked", false);
+        // Firestore, not SharedPreferences, owns this global preference.
+        notifChecked = false;
+        notifSwitch.setEnabled(false);
+        attendeeRepository.getNotificationPreference()
+                .addOnSuccessListener(enabled -> {
+                    notifChecked = enabled;
+                    notifSwitch.setChecked(enabled);
+                    loadingNotificationPreference = false;
+                    notifSwitch.setEnabled(true);
+                })
+                .addOnFailureListener(error -> {
+                    Log.e("Notifications", "Unable to load global preference", error);
+                    Toast.makeText(this, "Could not load notification setting",
+                            Toast.LENGTH_SHORT).show();
+                });
 
         if (name != null) {
             editTextName.setText(name);
@@ -326,7 +342,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
             editTextPhoneNumber.setText(phonenumber);
         }
         geoLocSwitch.setChecked(geoLocChecked);
-        notifSwitch.setChecked(notifChecked);
+        // Initial state remains disabled until the Firestore read completes.
 
     }
 
@@ -334,6 +350,11 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
      * this method saves the profile the attendee made onto firebase.
      */
     private void saveProfile() {
+        if (loadingNotificationPreference) {
+            Toast.makeText(this, "Wait for notification settings to load",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
         String url = "https://api.dicebear.com/5.x/pixel-art/png?seed=";
         name = editTextName.getText().toString().trim();
         email = editTextEmail.getText().toString().trim();
@@ -425,8 +446,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                                             email,
                                             imageUri,
                                             phonenumber,
-                                            geoLocChecked,
-                                            notifChecked
+                                            geoLocChecked
                                     );
                                 })
                 )
@@ -469,8 +489,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                                 email,
                                 imageUri,
                                 phonenumber,
-                                geoLocChecked,
-                                notifChecked
+                                geoLocChecked
                         )
                 )
                 .addOnFailureListener(error -> {
@@ -490,16 +509,14 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
      * @param imageUri           This is the imageUri of the attendee
      * @param phonenum           This is the phonenum of the attendee
      * @param geoLocChecked      This is the geoLocChecked of the attendee
-     * @param notifSwitchChecked This is the notifSwitchChecked of the attendee
      */
-    private void saveProfileData(Context context, String name, String email, Uri imageUri, String phonenum, Boolean geoLocChecked, Boolean notifSwitchChecked) {
+    private void saveProfileData(Context context, String name, String email, Uri imageUri, String phonenum, Boolean geoLocChecked) {
         SharedPreferences.Editor editor = sharedPreferences.edit();
         editor.putString("name", name);
         editor.putString("email", email);
         editor.putString("imageUri", imageUri.toString());
         editor.putString("phonenumber", phonenum);
         editor.putBoolean("geoLocChecked", geoLocChecked);
-        editor.putBoolean("notifSwitchChecked", notifSwitchChecked);
 
         editor.apply();
         Toast.makeText(context, "Profile saved successfully", Toast.LENGTH_SHORT).show();

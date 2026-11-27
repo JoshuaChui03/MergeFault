@@ -92,6 +92,19 @@ public class AttendeeRepository {
         return authRepository.getCurrentUserId();
     }
 
+    /** Read the global attendee notification choice from Firestore. */
+    public Task<Boolean> getNotificationPreference() {
+        return authRepository.getOrCreateUserId().onSuccessTask(uid ->
+                attendeesRef.document(uid).get().continueWith(task -> {
+                    if (!task.isSuccessful()) {
+                        throw task.getException();
+                    }
+                    DocumentSnapshot profile = task.getResult();
+                    return profile != null && profile.exists() &&
+                            Boolean.TRUE.equals(profile.getBoolean("notifChecked"));
+                }));
+    }
+
     /**
      * Checks whether an attendee profile currently exists.
      *

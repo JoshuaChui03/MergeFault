@@ -20,6 +20,8 @@ const eventCommands = require("./eventCommands");
 const attendeeCommands = require("./attendeeCommands");
 const demoAdmin = require("./demoAdmin");
 const pushRegistrations = require("./pushRegistrations");
+const {deliverNotification} = require("./notificationDelivery");
+const {matchesInstance} = require("./notificationPolicy");
 
 exports.createDraftEvent = eventCommands.createDraftEvent;
 exports.updateEventPoster = eventCommands.updateEventPoster;
@@ -35,6 +37,8 @@ exports.withdrawFromEvent = eventCommands.withdrawFromEvent;
 exports.checkInToEvent = eventCommands.checkInToEvent;
 exports.deleteEvent = eventCommands.deleteEvent;
 exports.sendEventNotification = eventCommands.sendEventNotification;
+exports.setEventNotificationPreference =
+    eventCommands.setEventNotificationPreference;
 exports.deleteAttendee = attendeeCommands.deleteAttendee;
 
 // In production, these callables fail closed.
@@ -53,24 +57,8 @@ exports.notifyOrganizerOnSignup = onDocumentCreated(
 
       try {
         const db = getFirestore();
-        const [eventSnapshot, attendeeSnapshot] = await Promise.all([
-          db.collection("events").doc(eventId).get(),
-          db.collection("attendees").doc(attendeeId).get(),
-        ]);
-
-        if (attendeeSnapshot.exists) {
-          const attendeeData = attendeeSnapshot.data();
-
-          await event.data.ref.update({
-            AttendeeName: attendeeData.AttendeeName || null,
-            AttendeeProfile: attendeeData.AttendeeProfile || null,
-          });
-        } else {
-          logger.warn("Attendee profile does not exist", {
-            eventId,
-            attendeeId,
-          });
-        }
+        const eventSnapshot = await db.collection("events")
+            .doc(eventId).get();
 
         if (!eventSnapshot.exists) {
           logger.warn("Event does not exist", {
@@ -88,23 +76,22 @@ exports.notifyOrganizerOnSignup = onDocumentCreated(
               eventData.name ||
               "Lotus Events";
 
-        const topic = `${eventId}_organizer`;
-
-        const message = {
-          topic,
-          notification: {
-            title: eventName,
-            body: "You have a new sign-up for your event!",
-          },
-        };
-
-        const messageId = await getMessaging().send(message);
-
-        logger.info("Organizer sign-up notification sent", {
-          eventId,
-          attendeeId,
-          topic,
-          messageId,
+        if (eventData.Status !== "published" ||
+            !matchesInstance(eventData.EventInstanceId,
+                event.data.data().EventInstanceId)) {
+          return;
+        }
+        const ownerUid = eventData.OwnerUid;
+        if (!ownerUid) return;
+        const result = await deliverNotification({
+          db, messaging: getMessaging(), recipients: [ownerUid],
+          title: eventName,
+          body: "You have a new sign-up for your event!",
+          eventId, eventInstanceId: eventData.EventInstanceId,
+          audience: "organizer", deliveryKey: `signup:${event.id}`,
+        });
+        logger.info("Organizer sign-up notification processed", {
+          eventId, attendeeId, ...result,
         });
       } catch (error) {
         logger.error("Failed to send organizer sign-up notification", {
@@ -157,25 +144,22 @@ exports.notifyOrganizerOnCheckIn = onDocumentUpdated(
               eventData.name ||
               "Lotus Events";
 
-        const topic = `${eventId}_organizer`;
-
-        const message = {
-          topic,
-          notification: {
-            title: eventName,
-            body: "An attendee has checked in to your event!",
-          },
-        };
-
-        const messageId = await getMessaging().send(message);
-
-        logger.info("Organizer check-in notification sent", {
-          eventId,
-          attendeeId,
-          topic,
-          messageId,
-          previousCount,
-          currentCount,
+        if (eventData.Status !== "published" ||
+            !matchesInstance(eventData.EventInstanceId,
+                after.EventInstanceId)) {
+          return;
+        }
+        const ownerUid = eventData.OwnerUid;
+        if (!ownerUid) return;
+        const result = await deliverNotification({
+          db: getFirestore(), messaging: getMessaging(),
+          recipients: [ownerUid], title: eventName,
+          body: "An attendee has checked in to your event!",
+          eventId, eventInstanceId: eventData.EventInstanceId,
+          audience: "organizer", deliveryKey: `checkin:${event.id}`,
+        });
+        logger.info("Organizer check-in notification processed", {
+          eventId, attendeeId, previousCount, currentCount, ...result,
         });
       } catch (error) {
         logger.error("Failed to send organizer check-in notification", {
@@ -259,18 +243,26 @@ exports.cleanupAttendeeAfterMembershipDelete = onDocumentDeleted(
     async (event) => {
       const eventId = event.params.eventId;
       const attendeeId = event.params.attendeeId;
-      const attendeeRef = getFirestore()
-          .collection("attendees")
-          .doc(attendeeId);
+      const db = getFirestore();
+      const attendeeRef = db.collection("attendees").doc(attendeeId);
+      const membershipRef = db.collection("events").doc(eventId)
+          .collection("attendees").doc(attendeeId);
 
       try {
-        await attendeeRef.update({
-          signedInEvents: FieldValue.arrayRemove(eventId),
+        await db.runTransaction(async (tx) => {
+          const currentMembership = await tx.get(membershipRef);
+          if (currentMembership.exists) {
+            // Delayed delete trigger from an earlier reused event instance.
+            return;
+          }
+          const attendeeProfile = await tx.get(attendeeRef);
+          if (!attendeeProfile.exists) return;
+          tx.update(attendeeRef, {
+            signedInEvents: FieldValue.arrayRemove(eventId),
+          });
         });
-
-        logger.info("Removed deleted event from attendee profile", {
-          eventId,
-          attendeeId,
+        logger.info("Reconciled removed event membership", {
+          eventId, attendeeId,
         });
       } catch (error) {
         // The attendee profile may already have been removed by debug/admin

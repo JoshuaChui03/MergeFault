@@ -1,23 +1,12 @@
 package com.example.mergefault.data;
 
 import android.net.Uri;
-
 import com.example.mergefault.Event;
 import com.google.android.gms.tasks.Task;
-import com.google.android.gms.tasks.Tasks;
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.Query;
-import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.*;
 import com.google.firebase.functions.FirebaseFunctions;
 
-import java.util.ArrayList;
-import java.util.Calendar;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class EventRepository {
@@ -674,12 +663,41 @@ public class EventRepository {
                 );
     }
 
+    /** Load the preference from the current UID's event membership. */
+    public Task<Boolean> getEventNotificationPreference(String eventId) {
+        return authRepository.getOrCreateUserId().onSuccessTask(uid ->
+                eventsRef.document(eventId).collection("attendees")
+                        .document(uid).get().continueWith(task -> {
+                            if (!task.isSuccessful()) {
+                                throw task.getException();
+                            }
+                            DocumentSnapshot doc =
+                                    task.getResult();
+                            if (doc == null || !doc.exists()) {
+                                throw new IllegalStateException(
+                                        "No active event membership");
+                            }
+                            return !Boolean.FALSE.equals(
+                                    doc.getBoolean("notifyEnabled"));
+                        }));
+    }
+
+    /** Only the backend may update an event membership preference. */
+    public Task<Void> setEventNotificationPreference(
+            String eventId, boolean enabled) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("eventId", eventId);
+        data.put("enabled", enabled);
+        return callVoidCommand("setEventNotificationPreference", data,
+                "Could not update event notification preference");
+    }
+
     /**
      * Sends an organizer-authored event notification through the trusted
      * callable backend.
      *
      * The backend verifies that the authenticated Firebase user owns the
-     * event before sending FCM to the event topic.
+     * event before sending directly to eligible registered devices.
      *
      * @param eventId Firestore document ID of the event
      * @param message notification body entered by the organizer

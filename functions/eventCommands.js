@@ -1,4 +1,8 @@
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
+const {randomUUID} = require("node:crypto");
+const {deliverNotification} = require("./notificationDelivery");
+const {eligibleAttendee, matchesInstance} =
+    require("./notificationPolicy");
 const logger = require("firebase-functions/logger");
 
 const {FieldValue, getFirestore} = require("firebase-admin/firestore");
@@ -223,6 +227,7 @@ exports.createDraftEvent = onCall(async (request) => {
     EventPoster: null,
     EventID: eventRef.id,
     Status: "draft",
+    EventInstanceId: randomUUID(),
   });
 
   logger.info("Event draft created", {
@@ -566,6 +571,7 @@ exports.prepareQrReuse = onCall(async (request) => {
         EventPoster: null,
         EventID: reusedEventId,
         Status: "reuse_pending",
+        EventInstanceId: draftData.EventInstanceId || randomUUID(),
         ReuseSourceDraftId: draftEventId,
       });
     }
@@ -797,6 +803,8 @@ exports.signUpForEvent = onCall(async (request) => {
       AttendeeProfile: attendeeData.AttendeeProfile || null,
       CheckedIn: false,
       CheckedInCount: 0,
+      notifyEnabled: true,
+      EventInstanceId: eventData.EventInstanceId || null,
     });
 
     transaction.update(attendeeRef, {
@@ -906,6 +914,34 @@ exports.checkInToEvent = onCall(async (request) => {
 });
 
 /**
+ * An attendee may change only their own current event membership preference.
+ */
+exports.setEventNotificationPreference = onCall(async (request) => {
+  const uid = requireAuthenticatedUid(request);
+  const eventId = requireString(request.data, "eventId");
+  const enabled = requireBoolean(request.data, "enabled");
+  const db = getFirestore();
+  const eventRef = db.collection("events").doc(eventId);
+  const memberRef = eventRef.collection("attendees").doc(uid);
+  await db.runTransaction(async (tx) => {
+    const [eventDoc, memberDoc] = await Promise.all([
+      tx.get(eventRef), tx.get(memberRef),
+    ]);
+    if (!eventDoc.exists || !memberDoc.exists) {
+      throw new HttpsError("not-found", "Current event membership not found.");
+    }
+    const eventData = eventDoc.data();
+    requirePublishedEvent(eventData);
+    if (!matchesInstance(
+        eventData.EventInstanceId, memberDoc.get("EventInstanceId"))) {
+      throw new HttpsError("failed-precondition", "Membership is stale.");
+    }
+    tx.update(memberRef, {notifyEnabled: enabled});
+  });
+  return {enabled};
+});
+
+/**
  * Sends an organizer-authored notification to attendees of an owned event.
  */
 exports.sendEventNotification = onCall(async (request) => {
@@ -939,24 +975,27 @@ exports.sendEventNotification = onCall(async (request) => {
     eventData.name ||
     "Lotus Events";
 
-  const notification = {
-    topic: eventId,
-    notification: {
-      title: eventName,
-      body: message,
-    },
-  };
+  const db = getFirestore();
+  const members = await db.collection("events").doc(eventId)
+      .collection("attendees").get();
+  const selected = await Promise.all(members.docs.map(async (member) => {
+    const profile = await db.collection("attendees").doc(member.id).get();
+    return eligibleAttendee(member.data(),
+        profile.exists ? profile.data() : null,
+        eventData.EventInstanceId) ? member.id : null;
+  }));
+  const recipientIds = selected.filter((uid) => uid !== null);
 
-  const messageId = await getMessaging().send(notification);
-
-  logger.info("Attendee event notification sent", {
-    eventId,
-    uid,
-    topic: eventId,
-    messageId,
+  const result = await deliverNotification({
+    db, messaging: getMessaging(), recipients: recipientIds,
+    title: eventName, body: message, eventId,
+    eventInstanceId: eventData.EventInstanceId,
+    audience: "attendee",
   });
-
-  return {sent: true};
+  logger.info("Attendee event announcement processed", {
+    eventId, uid, ...result,
+  });
+  return {sent: true, ...result};
 });
 
 /**

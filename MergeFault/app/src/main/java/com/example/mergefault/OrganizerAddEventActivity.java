@@ -28,9 +28,6 @@ import androidx.fragment.app.DialogFragment;
 
 import com.example.mergefault.data.EventMediaRepository;
 import com.example.mergefault.data.EventRepository;
-import com.example.mergefault.data.MessagingRepository;
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.Task;
 import com.google.android.libraries.places.api.model.AutocompletePrediction;
 import com.google.android.libraries.places.widget.PlaceAutocomplete;
 import com.google.android.libraries.places.widget.PlaceAutocompleteActivity;
@@ -83,7 +80,6 @@ public class OrganizerAddEventActivity extends AppCompatActivity
 
     private EventRepository eventRepository;
     private EventMediaRepository eventMediaRepository;
-    private MessagingRepository messagingRepository;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -111,7 +107,6 @@ public class OrganizerAddEventActivity extends AppCompatActivity
 
         eventRepository = new EventRepository();
         eventMediaRepository = new EventMediaRepository();
-        messagingRepository = new MessagingRepository();
 
         homeButton.setOnClickListener(v -> {
             Intent intent = new Intent(
@@ -518,8 +513,6 @@ public class OrganizerAddEventActivity extends AppCompatActivity
             String eventId,
             Uri selectedImage
     ) {
-        subscribeOrganizer();
-
         Intent intent =
                 new Intent(
                         OrganizerAddEventActivity.this,
@@ -539,32 +532,4 @@ public class OrganizerAddEventActivity extends AppCompatActivity
         finish();
     }
 
-    /**
-     * Subscribes this organizer device to notifications for the event.
-     */
-    public void subscribeOrganizer() {
-        messagingRepository
-                .subscribeToOrganizerEvent(eventId)
-                .addOnCompleteListener(
-                        new OnCompleteListener<Void>() {
-                            @Override
-                            public void onComplete(
-                                    @NonNull Task<Void> task
-                            ) {
-                                if (!task.isSuccessful()) {
-                                    Exception error =
-                                            task.getException();
-
-                                    if (error != null) {
-                                        Log.e(
-                                                "OrganizerSubscribe",
-                                                "Failed to subscribe to topic",
-                                                error
-                                        );
-                                    }
-                                }
-                            }
-                        }
-                );
-    }
 }

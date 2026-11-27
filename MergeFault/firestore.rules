@@ -74,15 +74,15 @@ service cloud.firestore {
 
       match /allnotifications/{notificationId} {
         allow get, list: if signedIn() && request.auth.uid == ownerUid;
-        allow create: if signedIn() && request.auth.uid == ownerUid &&
-          request.resource.data.keys().hasAll(['OwnerUid', 'title', 'message']) &&
-          request.resource.data.keys().hasOnly(['OwnerUid', 'title', 'message']) &&
-          request.resource.data.OwnerUid == ownerUid &&
-          request.resource.data.title is string &&
-          request.resource.data.title.size() <= 200 &&
-          request.resource.data.message is string &&
-          request.resource.data.message.size() <= 4000;
-        allow update, delete: if false;
+        // Only trusted Cloud Functions create history entries.
+        allow create, delete: if false;
+        // Clients may mark an existing notification read, nothing else.
+        allow update: if signedIn() && request.auth.uid == ownerUid &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['isRead']) &&
+          (!('isRead' in resource.data) ||
+            resource.data.isRead == false) &&
+          request.resource.data.isRead == true;
       }
     }
 

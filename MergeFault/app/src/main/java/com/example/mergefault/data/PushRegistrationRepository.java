@@ -9,7 +9,7 @@ import java.util.Collections;
 
 /**
  * Uploads the FCM token to a UID-owned, server-managed registration document.
- * Event-topic subscriptions remain in MessagingRepository during migration.
+ * Event recipients are selected by Cloud Functions using Firestore data.
  */
 public class PushRegistrationRepository {
     private final AuthRepository authRepository = new AuthRepository();

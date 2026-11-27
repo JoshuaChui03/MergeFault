@@ -13,15 +13,11 @@ import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import com.example.mergefault.data.AttendeeRepository;
 import com.example.mergefault.data.AuthRepository;
 import com.example.mergefault.data.EventRepository;
-import com.example.mergefault.data.MessagingRepository;
-import com.google.android.gms.tasks.OnCompleteListener;
-import com.google.android.gms.tasks.Task;
 import com.squareup.picasso.Picasso;
 
 import java.util.Date;
@@ -36,7 +32,6 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
     private String parentActivity;
     private AttendeeRepository attendeeRepository;
     private EventRepository eventRepository;
-    private MessagingRepository messagingRepository;
     private TextView location;
     private TextView description;
     private TextView time;
@@ -77,7 +72,6 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
 
         attendeeRepository = new AttendeeRepository();
         eventRepository = new EventRepository();
-        messagingRepository = new MessagingRepository();
 
         // Loads profile image
         loadProfileImage();
@@ -227,8 +221,6 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
                     signUpButton.setEnabled(true);
 
                     if (result == EventRepository.SignUpResult.SIGNED_UP) {
-                        SubscribeAttendee();
-                        SendNotificationToOrganizer();
 
                         Toast.makeText(
                                 getApplicationContext(),
@@ -260,43 +252,6 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
                             Toast.LENGTH_SHORT
                     ).show();
                 });
-    }
-
-    /**
-     * Subscribes the attendee to the event's topic for receiving notifications related to the event.
-     * This method subscribes the attendee to a specific topic on Firebase Cloud Messaging (FCM)
-     * to receive notifications about the event.
-     */
-    public void SubscribeAttendee(){
-        messagingRepository.subscribeToAttendeeEvent(eventId)
-                .addOnCompleteListener(new OnCompleteListener<Void>() {
-                    @Override
-                    public void onComplete(@NonNull Task<Void> task) {
-                        if (task.isSuccessful()) {
-                            // Subscription successful
-                            Log.d("Subscribe","Successfully subscribed to topic: " + eventId);
-                            sharedPreferences.edit()
-                                    .putBoolean("notifications_" + eventId, true)
-                                    .apply();
-                        } else {
-                            // Subscription failed
-                            Log.d("Subscribe","Failed to subscribe to topic: " + eventId);
-                            Exception e = task.getException();
-                            if (e != null) {
-                                Log.e("Subscribe", "Topic subscription failed", e);
-                            }
-                        }
-                    }
-                });
-    }
-
-    /**
-     * Sends a notification to the organizer of the event upon attendee sign-up.
-     * This method constructs a notification message and sends it to the organizer's device
-     * using Firebase Cloud Messaging (FCM).
-     */
-    public void SendNotificationToOrganizer() {
-        Log.w("FCM", "Client-side notification sending disabled. Use trusted backend.");
     }
 
     /**
