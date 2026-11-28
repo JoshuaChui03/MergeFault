@@ -1,8 +1,6 @@
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
-const {randomUUID} = require("node:crypto");
 const {deliverNotification} = require("./notificationDelivery");
-const {eligibleAttendee, matchesInstance} =
-    require("./notificationPolicy");
+const {eligibleAttendee} = require("./notificationPolicy");
 const logger = require("firebase-functions/logger");
 
 const {FieldValue, getFirestore} = require("firebase-admin/firestore");
@@ -227,7 +225,6 @@ exports.createDraftEvent = onCall(async (request) => {
     EventPoster: null,
     EventID: eventRef.id,
     Status: "draft",
-    EventInstanceId: randomUUID(),
   });
 
   logger.info("Event draft created", {
@@ -571,7 +568,6 @@ exports.prepareQrReuse = onCall(async (request) => {
         EventPoster: null,
         EventID: reusedEventId,
         Status: "reuse_pending",
-        EventInstanceId: draftData.EventInstanceId || randomUUID(),
         ReuseSourceDraftId: draftEventId,
       });
     }
@@ -804,7 +800,6 @@ exports.signUpForEvent = onCall(async (request) => {
       CheckedIn: false,
       CheckedInCount: 0,
       notifyEnabled: true,
-      EventInstanceId: eventData.EventInstanceId || null,
     });
 
     transaction.update(attendeeRef, {
@@ -932,10 +927,6 @@ exports.setEventNotificationPreference = onCall(async (request) => {
     }
     const eventData = eventDoc.data();
     requirePublishedEvent(eventData);
-    if (!matchesInstance(
-        eventData.EventInstanceId, memberDoc.get("EventInstanceId"))) {
-      throw new HttpsError("failed-precondition", "Membership is stale.");
-    }
     tx.update(memberRef, {notifyEnabled: enabled});
   });
   return {enabled};
@@ -981,15 +972,13 @@ exports.sendEventNotification = onCall(async (request) => {
   const selected = await Promise.all(members.docs.map(async (member) => {
     const profile = await db.collection("attendees").doc(member.id).get();
     return eligibleAttendee(member.data(),
-        profile.exists ? profile.data() : null,
-        eventData.EventInstanceId) ? member.id : null;
+        profile.exists ? profile.data() : null) ? member.id : null;
   }));
   const recipientIds = selected.filter((uid) => uid !== null);
 
   const result = await deliverNotification({
     db, messaging: getMessaging(), recipients: recipientIds,
     title: eventName, body: message, eventId,
-    eventInstanceId: eventData.EventInstanceId,
     audience: "attendee",
   });
   logger.info("Attendee event announcement processed", {

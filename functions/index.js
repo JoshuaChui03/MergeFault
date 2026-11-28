@@ -21,7 +21,6 @@ const attendeeCommands = require("./attendeeCommands");
 const demoAdmin = require("./demoAdmin");
 const pushRegistrations = require("./pushRegistrations");
 const {deliverNotification} = require("./notificationDelivery");
-const {matchesInstance} = require("./notificationPolicy");
 
 exports.createDraftEvent = eventCommands.createDraftEvent;
 exports.updateEventPoster = eventCommands.updateEventPoster;
@@ -76,9 +75,7 @@ exports.notifyOrganizerOnSignup = onDocumentCreated(
               eventData.name ||
               "Lotus Events";
 
-        if (eventData.Status !== "published" ||
-            !matchesInstance(eventData.EventInstanceId,
-                event.data.data().EventInstanceId)) {
+        if (eventData.Status !== "published") {
           return;
         }
         const ownerUid = eventData.OwnerUid;
@@ -87,7 +84,7 @@ exports.notifyOrganizerOnSignup = onDocumentCreated(
           db, messaging: getMessaging(), recipients: [ownerUid],
           title: eventName,
           body: "You have a new sign-up for your event!",
-          eventId, eventInstanceId: eventData.EventInstanceId,
+          eventId,
           audience: "organizer", deliveryKey: `signup:${event.id}`,
         });
         logger.info("Organizer sign-up notification processed", {
@@ -144,9 +141,7 @@ exports.notifyOrganizerOnCheckIn = onDocumentUpdated(
               eventData.name ||
               "Lotus Events";
 
-        if (eventData.Status !== "published" ||
-            !matchesInstance(eventData.EventInstanceId,
-                after.EventInstanceId)) {
+        if (eventData.Status !== "published") {
           return;
         }
         const ownerUid = eventData.OwnerUid;
@@ -155,7 +150,7 @@ exports.notifyOrganizerOnCheckIn = onDocumentUpdated(
           db: getFirestore(), messaging: getMessaging(),
           recipients: [ownerUid], title: eventName,
           body: "An attendee has checked in to your event!",
-          eventId, eventInstanceId: eventData.EventInstanceId,
+          eventId,
           audience: "organizer", deliveryKey: `checkin:${event.id}`,
         });
         logger.info("Organizer check-in notification processed", {

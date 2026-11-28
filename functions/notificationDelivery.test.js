@@ -89,6 +89,8 @@ test("stores notifications without an FCM token", async () => {
   assert.equal(result.accepted, 0);
   assert.equal(db.history.size, 1);
   assert.equal([...db.history.values()][0].isRead, false);
+  assert.equal(Object.hasOwn([...db.history.values()][0],
+      "eventInstanceId"), false);
 });
 
 test("delivers only supplied users and keeps replays idempotent", async () => {
@@ -100,6 +102,8 @@ test("delivers only supplied users and keeps replays idempotent", async () => {
     async sendEachForMulticast(payload) {
       count++;
       assert.deepEqual(payload.tokens, ["token1"]);
+      assert.deepEqual(payload.data, {eventId: "event1",
+        audience: "organizer"});
       return {successCount: 1, failureCount: 0,
         responses: [{success: true}]};
     },

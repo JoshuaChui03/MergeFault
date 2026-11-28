@@ -1,24 +1,12 @@
 /**
- * Rejects membership records from previous generations of reused QR codes.
- * @param {?string} eventInstanceId Current logical event identifier
- * @param {?string} memberInstanceId Membership's logical event identifier
- * @return {boolean} Whether the generations agree
- */
-function matchesInstance(eventInstanceId, memberInstanceId) {
-  return (eventInstanceId || null) === (memberInstanceId || null);
-}
-
-/**
  * Filters membership and profile preferences before sending.
  * @param {Object} member Event attendee membership document
  * @param {Object} profile Attendee profile document
- * @param {?string} eventInstanceId Event generation identifier
  * @return {boolean} Whether the attendee accepts announcements
  */
-function eligibleAttendee(member, profile, eventInstanceId) {
+function eligibleAttendee(member, profile) {
   return Boolean(member && profile && profile.notifChecked === true &&
-      member.notifyEnabled !== false &&
-      matchesInstance(eventInstanceId, member.EventInstanceId));
+      member.notifyEnabled !== false);
 }
 
 /**
@@ -33,4 +21,4 @@ function isInvalidRegistration(error) {
   ].includes(error.code));
 }
 
-module.exports = {matchesInstance, eligibleAttendee, isInvalidRegistration};
+module.exports = {eligibleAttendee, isInvalidRegistration};

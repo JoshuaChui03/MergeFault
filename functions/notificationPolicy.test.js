@@ -1,22 +1,16 @@
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-const {eligibleAttendee, matchesInstance, isInvalidRegistration} =
+const {eligibleAttendee, isInvalidRegistration} =
   require("./notificationPolicy");
 
 test("attendee eligibility requires global and event permission", () => {
-  const member = {notifyEnabled: true, EventInstanceId: "A"};
-  assert.equal(eligibleAttendee(member, {notifChecked: true}, "A"), true);
-  assert.equal(eligibleAttendee(member, {notifChecked: false}, "A"), false);
+  const member = {notifyEnabled: true};
+  assert.equal(eligibleAttendee(member, {notifChecked: true}), true);
+  assert.equal(eligibleAttendee(member, {notifChecked: false}), false);
   assert.equal(eligibleAttendee({...member, notifyEnabled: false},
-      {notifChecked: true}, "A"), false);
-  assert.equal(eligibleAttendee(member, null, "A"), false);
-});
-
-test("memberships from a reused event instance cannot receive sends", () => {
-  assert.equal(matchesInstance("new", "old"), false);
-  assert.equal(eligibleAttendee({notifyEnabled: true,
-    EventInstanceId: "old"}, {notifChecked: true}, "new"), false);
-  assert.equal(matchesInstance(null, null), true); // legacy data
+      {notifChecked: true}), false);
+  assert.equal(eligibleAttendee(member, null), false);
+  assert.equal(eligibleAttendee(null, {notifChecked: true}), false);
 });
 
 test("permanent invalid token errors cause registration deletion", () => {

@@ -13,8 +13,8 @@ const {isInvalidRegistration} = require("./notificationPolicy");
  * @return {Promise<Object>} Number of records and accepted FCM sends
  */
 async function deliverNotification(options) {
-  const {db, messaging, recipients, title, body, eventId,
-    eventInstanceId, audience, deliveryKey} = options;
+  const {db, messaging, recipients, title, body, eventId, audience,
+    deliveryKey} = options;
   const registrations = db.collection("pushRegistrations");
   const deliveries = [];
   let saved = 0;
@@ -27,7 +27,6 @@ async function deliverNotification(options) {
     const record = id ? collection.doc(id) : collection.doc();
     const data = {
       title, message: body, eventId,
-      eventInstanceId: eventInstanceId || null,
       audience, isRead: false,
       createdAt: FieldValue.serverTimestamp(),
     };
@@ -63,7 +62,7 @@ async function deliverNotification(options) {
       response = await messaging.sendEachForMulticast({
         tokens: batch.map((item) => item.token),
         notification: {title, body},
-        data: {eventId, eventInstanceId: eventInstanceId || "", audience},
+        data: {eventId, audience},
       });
     } catch (error) {
       // A temporary FCM outage should not discard the saved in-app inbox.
