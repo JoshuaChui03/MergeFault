@@ -1,9 +1,7 @@
 package com.example.mergefault;
 
 import android.Manifest;
-import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -46,7 +44,6 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
     private ImageButton deleteImageButton;
     private SwitchCompat geoLocSwitch;
     private SwitchCompat notifSwitch;
-    private SharedPreferences sharedPreferences;
     private Uri imageUri;
     private AttendeeRepository attendeeRepository;
     private String name;
@@ -54,7 +51,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
     private String email;
     private Boolean geoLocChecked;
     private Boolean notifChecked;
-    private boolean loadingNotificationPreference = true;
+    private boolean loadingProfile = true;
     private String attendeeId;
     private ImageView notificationButton;
     private static final int LOCATION_PERMISSION_REQUEST_CODE = 1001;
@@ -77,15 +74,9 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         geoLocSwitch = findViewById(R.id.geolocationTrackSwitch);
         notifSwitch = findViewById(R.id.notifSwitch);
         notificationButton = findViewById(R.id.notifBellImageView);
-        geoLocSwitch = findViewById(R.id.geolocationTrackSwitch);
-        notifSwitch = findViewById(R.id.notifSwitch);
-
-        // Get shared preferences from device
-        sharedPreferences = getSharedPreferences("UserProfile", MODE_PRIVATE);
 
         attendeeRepository = new AttendeeRepository();
-
-        // Loads profile image
+        setProfileLoading(true);
         loadProfileData();
 
         // Set click listener for the notification icon
@@ -111,13 +102,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (!editTextName.getText().toString().equals("") && !editTextEmail.getText().toString().equals("")) {
-                    saveProfile();
-                } else {
-                    Toast.makeText(getApplicationContext(), "Please enter all required information. Profile not saved.", Toast.LENGTH_SHORT).show();
-                    setResult(RESULT_CANCELED);
-                    finish();
-                }
+                saveIfReady();
             }
         };
         AttendeeEditProfileActivity.this.getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
@@ -126,14 +111,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         cancelButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                if (!editTextName.getText().toString().equals("") && !editTextEmail.getText().toString().equals("")) {
-                    saveProfile();
-                } else {
-                    Toast.makeText(getApplicationContext(), "Please enter all required information. Profile not saved.", Toast.LENGTH_SHORT).show();
-                    setResult(RESULT_CANCELED);
-                    finish();
-                }
-
+                saveIfReady();
             }
         });
 
@@ -157,6 +135,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
 
         // Set click listener for the "Geolocation Tracking" switch
         geoLocSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (loadingProfile) return;
             if (isChecked) {
                 requestLocationPermission();
             } else {
@@ -167,7 +146,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
 
         // Set click listener for the "Notification Preference" button
         notifSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (loadingNotificationPreference) return;
+            if (loadingProfile) return;
             if (isChecked) {
                 requestNotificationPermission();
 
@@ -303,56 +282,81 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
      */
 
     /**
-     * Loads cached profile fields and the notification choice from Firestore.
+     * Load all profile fields from the Firestore attendee document. Firebase
+     * Authentication determines the UID; missing profiles start with blank UI.
      */
     private void loadProfileData() {
-        name = sharedPreferences.getString("name", null);
-        email = sharedPreferences.getString("email", null);
-        String imageUriString = sharedPreferences.getString("imageUri", null);
-        attendeeId = attendeeRepository.getCurrentAttendeeId();
-        phonenumber = sharedPreferences.getString("phonenumber", null);
-        geoLocChecked = sharedPreferences.getBoolean("geoLocChecked", false);
-        // Firestore, not SharedPreferences, owns this global preference.
-        notifChecked = false;
-        notifSwitch.setEnabled(false);
-        attendeeRepository.getNotificationPreference()
-                .addOnSuccessListener(enabled -> {
-                    notifChecked = enabled;
-                    notifSwitch.setChecked(enabled);
-                    loadingNotificationPreference = false;
-                    notifSwitch.setEnabled(true);
+        attendeeRepository.getCurrentProfile()
+                .addOnSuccessListener(profile -> {
+                    attendeeId = attendeeRepository.getCurrentAttendeeId();
+                    name = profile == null ? null : profile.getName();
+                    email = profile == null ? null : profile.getEmailId();
+                    phonenumber = profile == null ? null : profile.getPhoneNum();
+                    String imageUrl = profile == null ? null : profile.getProfImageURL();
+                    geoLocChecked = profile != null &&
+                            Boolean.TRUE.equals(profile.getGeolocationPref());
+                    notifChecked = profile != null &&
+                            Boolean.TRUE.equals(profile.getNotificationPref());
+
+                    editTextName.setText(name == null ? "" : name);
+                    editTextEmail.setText(email == null ? "" : email);
+                    editTextPhoneNumber.setText(phonenumber == null ? "" : phonenumber);
+                    if (imageUrl != null && !imageUrl.isEmpty()) {
+                        imageUri = Uri.parse(imageUrl);
+                        Picasso.get().load(imageUrl).into(imageViewProfile);
+                    } else {
+                        imageUri = null;
+                        imageViewProfile.setImageResource(R.drawable.pfp);
+                    }
+                    // Listeners ignore these initial values until loading ends.
+                    geoLocSwitch.setChecked(geoLocChecked);
+                    notifSwitch.setChecked(notifChecked);
+                    setProfileLoading(false);
                 })
                 .addOnFailureListener(error -> {
-                    Log.e("Notifications", "Unable to load global preference", error);
-                    Toast.makeText(this, "Could not load notification setting",
+                    Log.e("Profile", "Could not load attendee profile", error);
+                    Toast.makeText(this, "Could not load profile. Reopen to retry.",
                             Toast.LENGTH_SHORT).show();
+                    // Keep saving disabled rather than overwrite Firestore
+                    // with empty values after a failed read.
                 });
+    }
 
-        if (name != null) {
-            editTextName.setText(name);
-        }
-        if (email != null) {
-            editTextEmail.setText(email);
-        }
-        if (imageUriString != null) {
-            imageUri = Uri.parse(imageUriString);
-            Picasso.get().load(imageUri).into(imageViewProfile);
-        }
-        if (phonenumber != null) {
-            editTextPhoneNumber.setText(phonenumber);
-        }
-        geoLocSwitch.setChecked(geoLocChecked);
-        // Initial state remains disabled until the Firestore read completes.
+    /** Prevent editing or saving until the Firestore profile is loaded. */
+    private void setProfileLoading(boolean loading) {
+        loadingProfile = loading;
+        editTextName.setEnabled(!loading);
+        editTextEmail.setEnabled(!loading);
+        editTextPhoneNumber.setEnabled(!loading);
+        textEditImage.setEnabled(!loading);
+        deleteImageButton.setEnabled(!loading);
+        geoLocSwitch.setEnabled(!loading);
+        notifSwitch.setEnabled(!loading);
+        cancelButton.setEnabled(!loading);
+    }
 
+    private void saveIfReady() {
+        if (loadingProfile) {
+            Toast.makeText(this, "Wait for profile to load", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (editTextName.getText().toString().trim().isEmpty() ||
+                editTextEmail.getText().toString().trim().isEmpty()) {
+            Toast.makeText(this, "Please enter all required information. Profile not saved.",
+                    Toast.LENGTH_SHORT).show();
+            setResult(RESULT_CANCELED);
+            finish();
+            return;
+        }
+        saveProfile();
     }
 
     /**
      * this method saves the profile the attendee made onto firebase.
      */
     private void saveProfile() {
-        if (loadingNotificationPreference) {
-            Toast.makeText(this, "Wait for notification settings to load",
-                    Toast.LENGTH_SHORT).show();
+        if (loadingProfile) {
+            Toast.makeText(this, "Wait for profile to load", Toast.LENGTH_SHORT).show();
             return;
         }
         String url = "https://api.dicebear.com/5.x/pixel-art/png?seed=";
@@ -439,15 +443,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                                     );
 
                                     imageUri = Uri.parse(fallbackProfileImageUrl);
-
-                                    saveProfileData(
-                                            getApplicationContext(),
-                                            name,
-                                            email,
-                                            imageUri,
-                                            phonenumber,
-                                            geoLocChecked
-                                    );
+                                    finishAfterSave();
                                 })
                 )
                 .addOnFailureListener(error -> {
@@ -482,16 +478,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                         notifChecked,
                         profileImageUrl
                 )
-                .addOnSuccessListener(unused ->
-                        saveProfileData(
-                                getApplicationContext(),
-                                name,
-                                email,
-                                imageUri,
-                                phonenumber,
-                                geoLocChecked
-                        )
-                )
+                .addOnSuccessListener(unused -> finishAfterSave())
                 .addOnFailureListener(error -> {
                     Log.e("Profile", "Failed to save attendee profile", error);
                     Toast.makeText(
@@ -502,24 +489,9 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                 });
     }
 
-    /**
-     * @param context            This is the context of the activity
-     * @param name               This is the name of the attendee
-     * @param email              This is the email of the attendee
-     * @param imageUri           This is the imageUri of the attendee
-     * @param phonenum           This is the phonenum of the attendee
-     * @param geoLocChecked      This is the geoLocChecked of the attendee
-     */
-    private void saveProfileData(Context context, String name, String email, Uri imageUri, String phonenum, Boolean geoLocChecked) {
-        SharedPreferences.Editor editor = sharedPreferences.edit();
-        editor.putString("name", name);
-        editor.putString("email", email);
-        editor.putString("imageUri", imageUri.toString());
-        editor.putString("phonenumber", phonenum);
-        editor.putBoolean("geoLocChecked", geoLocChecked);
-
-        editor.apply();
-        Toast.makeText(context, "Profile saved successfully", Toast.LENGTH_SHORT).show();
+    /** Complete the save only after Firestore has persisted the profile. */
+    private void finishAfterSave() {
+        Toast.makeText(this, "Profile saved successfully", Toast.LENGTH_SHORT).show();
         setResult(RESULT_OK);
         finish();
     }

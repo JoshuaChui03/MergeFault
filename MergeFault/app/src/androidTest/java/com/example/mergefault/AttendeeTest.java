@@ -1,11 +1,8 @@
 package com.example.mergefault;
 
-import android.content.Context;
-import android.content.SharedPreferences;
 import android.widget.Adapter;
 import android.widget.AdapterView;
 
-import androidx.test.core.app.ApplicationProvider;
 import androidx.test.espresso.action.ViewActions;
 import androidx.test.espresso.matcher.ViewMatchers;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
@@ -23,7 +20,6 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
-import static org.junit.Assert.assertEquals;
 
 import android.util.Log;
 
@@ -53,25 +49,9 @@ public class AttendeeTest {
 
     private String testAttendeeId;
 
-    private SharedPreferences sharedPreferences;
-
     @Rule
     public ActivityScenarioRule<AttendeeHomeActivity> activityScenarioRule = new ActivityScenarioRule<>(AttendeeHomeActivity.class);
 
-    /*
-    @Before
-    public void setUp() {
-        Context context = ApplicationProvider.getApplicationContext();
-        sharedPreferences = context.getSharedPreferences("UserProfile", Context.MODE_PRIVATE);
-    }
-
-    @After
-    public void tearDown() {
-        // Clean up shared preferences after each test
-        sharedPreferences.edit().clear().apply();
-    }
-
-     */
     @Test
     public void testProfileImageClick() {
         onView(withId(R.id.profileImageView)).perform(click());
@@ -85,6 +65,7 @@ public class AttendeeTest {
         String phoneNumber = "1234567890";
 
         onView(withId(R.id.profileImageView)).perform(click());
+        waitForProfileEditable();
 
         // Perform UI actions to fill profile data
         onView(withId(R.id.editEmailText)).perform(click()).perform(ViewActions.typeText(email));
@@ -119,23 +100,6 @@ public class AttendeeTest {
 
     @Before
     public void setUp() {
-        Context context =
-                ApplicationProvider.getApplicationContext();
-
-        sharedPreferences = context.getSharedPreferences(
-                "UserProfile",
-                Context.MODE_PRIVATE
-        );
-
-        /*
-         * Each test must start with a clean local profile.
-         *
-         * AttendeeEditProfileActivity loads these values when it opens,
-         * so leaving preferences from a previous test causes typeText()
-         * and profile assertions to use stale data.
-         */
-        sharedPreferences.edit().clear().commit();
-
         try {
             testAttendeeId = Tasks.await(
                     new AuthRepository().getOrCreateUserId(),
@@ -189,12 +153,6 @@ public class AttendeeTest {
                         .document(testAttendeeId)
         );
 
-        if (sharedPreferences != null) {
-            sharedPreferences
-                    .edit()
-                    .clear()
-                    .commit();
-        }
     }
 
     @Test
@@ -205,6 +163,7 @@ public class AttendeeTest {
         String phoneNumber = "1234567890";
 
         onView(withId(R.id.profileImageView)).perform(click());
+        waitForProfileEditable();
 
         onView(withId(R.id.editEmailText)).perform(
                 ViewActions.replaceText(email)
@@ -306,10 +265,6 @@ public class AttendeeTest {
     ) {
         long deadline =
                 System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(10);
-
-        SharedPreferences preferences = ApplicationProvider
-                .getApplicationContext()
-                .getSharedPreferences("UserProfile", Context.MODE_PRIVATE);
 
         while (System.currentTimeMillis() < deadline) {
             String attendeeId = testAttendeeId;
@@ -539,25 +494,51 @@ public class AttendeeTest {
     private static final String TEST_EVENT_ID =
             "attendee-signup-test-event";
 
-    public void testSaveProfileData() {
-        String name = "User";
-        String email = "user@example.com";
-        String imageUri = "https://api.dicebear.com/5.x/pixel-art/png?seed=User";
-        String phoneNumber = "1234567890";
+    @Test
+    public void profileLoadsFieldsFromFirestore() throws Exception {
+        Map<String, Object> existing = new HashMap<>();
+        existing.put("AttendeeName", "Server Profile");
+        existing.put("AttendeeEmail", "server@example.com");
+        existing.put("AttendeePhoneNumber", "5551230000");
+        existing.put("AttendeeProfile", "https://example.com/profile.png");
+        existing.put("geoLocChecked", false);
+        existing.put("notifChecked", false);
+        Tasks.await(FirebaseFirestore.getInstance()
+                        .collection("attendees").document(testAttendeeId).set(existing),
+                5, TimeUnit.SECONDS);
 
         onView(withId(R.id.profileImageView)).perform(click());
+        waitForProfileEditable();
+        onView(withId(R.id.editAttendeeName))
+                .check(matches(withText("Server Profile")));
+        onView(withId(R.id.editEmailText))
+                .check(matches(withText("server@example.com")));
+        onView(withId(R.id.editPhoneNumber))
+                .check(matches(withText("5551230000")));
+        onView(withId(R.id.notifSwitch))
+                .check(matches(ViewMatchers.isNotChecked()));
 
-        // Perform UI actions to fill profile data
-        onView(withId(R.id.editEmailText)).perform(click()).perform(ViewActions.typeText(email));
-        onView(withId(R.id.editAttendeeName)).perform(click()).perform(ViewActions.typeText(name));
-        onView(withId(R.id.editPhoneNumber)).perform(click()).perform(ViewActions.typeText(phoneNumber));
+        // Editing other fields must not overwrite the Firestore image URL.
+        onView(withId(R.id.editPhoneNumber)).perform(
+                ViewActions.replaceText("5559990000"));
         closeSoftKeyboard();
         onView(withId(R.id.cancelButton)).perform(click());
-
-        // Validate that profile data is saved correctly in SharedPreferences
-        assertEquals(name, sharedPreferences.getString("name", null));
-        assertEquals(email, sharedPreferences.getString("email", null));
-        assertEquals(imageUri, sharedPreferences.getString("imageUri", null));
-        assertEquals(phoneNumber, sharedPreferences.getString("phonenumber", null));
+        waitForProfile("Server Profile", "server@example.com",
+                "https://example.com/profile.png", "5559990000");
     }
+
+    private void waitForProfileEditable() {
+        long deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(10);
+        while (System.currentTimeMillis() < deadline) {
+            try {
+                onView(withId(R.id.editAttendeeName))
+                        .check(matches(ViewMatchers.isEnabled()));
+                return;
+            } catch (AssertionError notLoadedYet) {
+                sleepBriefly();
+            }
+        }
+        throw new AssertionError("Timed out waiting for Firestore profile load");
+    }
+
 }

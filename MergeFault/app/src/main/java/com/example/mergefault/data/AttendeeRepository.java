@@ -92,16 +92,22 @@ public class AttendeeRepository {
         return authRepository.getCurrentUserId();
     }
 
-    /** Read the global attendee notification choice from Firestore. */
-    public Task<Boolean> getNotificationPreference() {
+    /**
+     * Fetches the current authenticated attendee's complete Firestore profile.
+     * Returns null when the attendee has not created a profile yet.
+     */
+    public Task<Attendee> getCurrentProfile() {
         return authRepository.getOrCreateUserId().onSuccessTask(uid ->
                 attendeesRef.document(uid).get().continueWith(task -> {
                     if (!task.isSuccessful()) {
-                        throw task.getException();
+                        Exception error = task.getException();
+                        if (error != null) {
+                            throw error;
+                        }
+                        throw new IllegalStateException("Unable to load attendee profile");
                     }
-                    DocumentSnapshot profile = task.getResult();
-                    return profile != null && profile.exists() &&
-                            Boolean.TRUE.equals(profile.getBoolean("notifChecked"));
+                    DocumentSnapshot doc = task.getResult();
+                    return doc == null || !doc.exists() ? null : mapProfile(doc);
                 }));
     }
 

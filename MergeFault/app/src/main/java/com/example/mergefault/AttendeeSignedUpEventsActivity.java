@@ -1,7 +1,6 @@
 package com.example.mergefault;
 
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -31,7 +30,6 @@ import java.util.List;
  */
 public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
     private ImageView profileImageView;
-    private SharedPreferences sharedPreferences;
     private ListView signedUpEventsList;
     private EventArrayAdapter eventArrayAdapter;
     private ArrayList<Event> signedUpEventDataList;
@@ -64,9 +62,6 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
         profileImageView = findViewById(R.id.pfpImageView);
         cancelButton = findViewById(R.id.cancelButton);
         notificationButton = findViewById(R.id.notifBellImageView);
-
-        // Get shared preferences from device
-        sharedPreferences = getSharedPreferences("UserProfile", MODE_PRIVATE);
 
         attendeeRepository = new AttendeeRepository();
         eventRepository = new EventRepository();

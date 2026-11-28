@@ -1,9 +1,7 @@
 package com.example.mergefault;
 
 import android.Manifest;
-import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.location.Location;
 import android.os.Bundle;
@@ -44,7 +42,6 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
     private Button checkInButton;
     private Button cancelButton;
     private TextView descriptionText;
-    private SharedPreferences sharedPreferences;
     private EventRepository eventRepository;
     private String locationInfo = null;
     @Override
@@ -63,9 +60,6 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
         // Receive eventId from the previous activity
         Intent intent = getIntent();
         eventId = intent.getStringExtra("eventId");
-
-        // Get shared preferences from device
-        sharedPreferences = getSharedPreferences("UserProfile", Context.MODE_PRIVATE);
 
         eventRepository = new EventRepository();
 

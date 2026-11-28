@@ -1,8 +1,6 @@
 package com.example.mergefault;
 
-import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -40,7 +38,6 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
     private ImageView homeButton;
     private ImageView profileImageView;
     private ImageView eventPoster;
-    private SharedPreferences sharedPreferences;
     private ImageView notificationButton;
     /**
      * @see AttendeeBrowsePostedEventsActivity
@@ -66,9 +63,6 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
         Intent intent = getIntent();
         eventId = intent.getStringExtra("eventId");
         parentActivity = intent.getStringExtra("parentActivity");
-
-        // Get shared preferences from device
-        sharedPreferences = getSharedPreferences("UserProfile", Context.MODE_PRIVATE);
 
         attendeeRepository = new AttendeeRepository();
         eventRepository = new EventRepository();
@@ -272,9 +266,7 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
                                 .load(imageUrl)
                                 .into(profileImageView);
                     } else {
-                        sharedPreferences.edit()
-                                .putString("imageUri", null)
-                                .apply();
+                        profileImageView.setImageResource(R.drawable.pfp);
                     }
                 })
                 .addOnFailureListener(error ->

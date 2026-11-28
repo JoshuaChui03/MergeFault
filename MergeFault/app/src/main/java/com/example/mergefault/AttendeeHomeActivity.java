@@ -1,7 +1,6 @@
 package com.example.mergefault;
 
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -29,7 +28,6 @@ public class AttendeeHomeActivity extends AppCompatActivity {
     private Button viewMyEvents;
     private Button browseAllEvents;
     private Button openCamera;
-    private SharedPreferences sharedPreferences;
     private AttendeeRepository attendeeRepository;
     private Boolean hasProfile = false;
 
@@ -42,14 +40,14 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                         if (resultCode == RESULT_OK
                                 || resultCode == RESULT_CANCELED
                                 || resultCode == 2) {
-                            restartHome();
+                            refreshHome();
                         } else {
                             Toast.makeText(
                                     getApplicationContext(),
                                     "Profile update failed",
                                     Toast.LENGTH_SHORT
                             ).show();
-                            restartHome();
+                            refreshHome();
                         }
                     }
             );
@@ -99,7 +97,7 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                             ).show();
                         }
 
-                        restartHome();
+                        refreshHome();
                     }
             );
 
@@ -115,30 +113,10 @@ public class AttendeeHomeActivity extends AppCompatActivity {
         openCamera = findViewById(R.id.openCamera);
         profileImageView = findViewById(R.id.profileImageView);
 
-        // Get shared preferences from device
-        sharedPreferences = getSharedPreferences("UserProfile", MODE_PRIVATE);
-
         attendeeRepository = new AttendeeRepository();
 
-        // The profile image loads after Firebase Authentication succeeds.
-
-        // Clears the local profile if its attendee document no longer exists.
-        attendeeRepository.getOrCreateAttendeeId()
-                .addOnSuccessListener(attendeeId -> {
-                    // The very first sign-in may finish after onCreate.
-                    loadProfileImage();
-                    attendeeRepository.attendeeExists(attendeeId)
-                            .addOnSuccessListener(exists -> {
-                                if (!exists) {
-                                    sharedPreferences.edit().clear().apply();
-                                }
-                                hasProfile = exists;
-                            })
-                            .addOnFailureListener(error ->
-                                    Log.e("Firestore", "Failed to check attendee profile", error));
-                })
-                .addOnFailureListener(error ->
-                        Log.e("FirebaseAuth", "Failed to authenticate attendee", error));
+        // Load the profile after Firebase Authentication is established.
+        refreshHome();
 
         // Set click listener for the profile icon
         profileImageView.setOnClickListener(new View.OnClickListener() {
@@ -220,9 +198,7 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                                 .load(imageUrl)
                                 .into(profileImageView);
                     } else {
-                        sharedPreferences.edit()
-                                .putString("imageUri", null)
-                                .apply();
+                        profileImageView.setImageResource(R.drawable.pfp);
                     }
                 })
                 .addOnFailureListener(error ->
@@ -234,9 +210,17 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                 );
     }
 
-    private void restartHome() {
-        Intent intent = new Intent(AttendeeHomeActivity.this, AttendeeHomeActivity.class);
-        startActivity(intent);
-        finish();
+    /** Refresh the current screen without destroying the activity. */
+    private void refreshHome() {
+        attendeeRepository.getOrCreateAttendeeId()
+                .addOnSuccessListener(attendeeId -> {
+                    loadProfileImage();
+                    attendeeRepository.attendeeExists(attendeeId)
+                            .addOnSuccessListener(exists -> hasProfile = exists)
+                            .addOnFailureListener(error ->
+                                    Log.e("Firestore", "Failed to check attendee profile", error));
+                })
+                .addOnFailureListener(error ->
+                        Log.e("FirebaseAuth", "Failed to authenticate attendee", error));
     }
 }
