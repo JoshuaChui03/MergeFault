@@ -221,6 +221,16 @@ public class AttendeeRepository {
     }
 
     /**
+     * Disables an existing attendee's global push preference after the Android
+     * notification permission has been revoked. Does not overwrite other
+     * profile fields or create a profile that doesn't exist.
+     */
+    public Task<Void> disablePushForMissingSystemPermission() {
+        return authRepository.getOrCreateUserId().onSuccessTask(uid ->
+                attendeesRef.document(uid).update("notifChecked", false));
+    }
+
+    /**
      * Deletes the attendee's uploaded profile image when one exists.
      * Missing files are treated as an already-completed deletion.
      */

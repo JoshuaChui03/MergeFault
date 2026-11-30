@@ -5,7 +5,8 @@ const {removeInvalidToken} = require("./pushRegistrations");
 const {isInvalidRegistration} = require("./notificationPolicy");
 
 /**
- * Saves one inbox record for each eligible user independently of push delivery.
+ * Saves one inbox record for each recipient independently of push delivery.
+ * Only pushRecipients (defaulting to recipients) receive FCM attempts.
  * A deterministic ID for Firestore triggers prevents duplicate inbox entries
  * if an event is retried. No token is required for the inbox to work.
  *
@@ -15,6 +16,10 @@ const {isInvalidRegistration} = require("./notificationPolicy");
 async function deliverNotification(options) {
   const {db, messaging, recipients, title, body, eventId, audience,
     deliveryKey} = options;
+  // Organizers keep the existing default: all history recipients get a push.
+  // Attendee announcements can pass a smaller push-eligible UID set.
+  const pushEligible = new Set(options.pushRecipients === undefined ?
+    recipients : options.pushRecipients);
   const registrations = db.collection("pushRegistrations");
   const deliveries = [];
   let saved = 0;
@@ -45,6 +50,9 @@ async function deliverNotification(options) {
       throw error;
     }
     saved++;
+
+    // Always save the inbox record, but skip token lookup for push opt-outs.
+    if (!pushEligible.has(uid)) continue;
 
     const registration = await registrations.doc(uid).get();
     const token = registration.exists && registration.get("fcmToken");

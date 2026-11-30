@@ -1,9 +1,15 @@
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-const {eligibleAttendee, isInvalidRegistration} =
-  require("./notificationPolicy");
+const {receivesAttendeeHistory, eligibleAttendee,
+  isInvalidRegistration} = require("./notificationPolicy");
 
-test("attendee eligibility requires global and event permission", () => {
+test("every current attendee receives history even with push disabled", () => {
+  assert.equal(receivesAttendeeHistory({notifyEnabled: false}), true);
+  assert.equal(receivesAttendeeHistory({notifyEnabled: true}), true);
+  assert.equal(receivesAttendeeHistory(null), false);
+});
+
+test("attendee push eligibility requires global and event permission", () => {
   const member = {notifyEnabled: true};
   assert.equal(eligibleAttendee(member, {notifChecked: true}), true);
   assert.equal(eligibleAttendee(member, {notifChecked: false}), false);

@@ -1,12 +1,22 @@
 /**
- * Filters membership and profile preferences before sending.
+ * Any current event member receives an in-app announcement, independent of
+ * push-alert settings. The caller queries current event memberships.
  * @param {Object} member Event attendee membership document
+ * @return {boolean} Whether the member receives an inbox record
+ */
+function receivesAttendeeHistory(member) {
+  return Boolean(member);
+}
+
+/**
+ * A push requires an attendee profile and both push-alert preferences.
+ * @param {Object} member Current event membership document
  * @param {Object} profile Attendee profile document
- * @return {boolean} Whether the attendee accepts announcements
+ * @return {boolean} Whether to attempt a device push
  */
 function eligibleAttendee(member, profile) {
-  return Boolean(member && profile && profile.notifChecked === true &&
-      member.notifyEnabled !== false);
+  return Boolean(receivesAttendeeHistory(member) && profile &&
+      profile.notifChecked === true && member.notifyEnabled !== false);
 }
 
 /**
@@ -21,4 +31,5 @@ function isInvalidRegistration(error) {
   ].includes(error.code));
 }
 
-module.exports = {eligibleAttendee, isInvalidRegistration};
+module.exports = {receivesAttendeeHistory, eligibleAttendee,
+  isInvalidRegistration};

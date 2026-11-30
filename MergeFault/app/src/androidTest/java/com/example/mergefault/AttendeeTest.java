@@ -527,6 +527,134 @@ public class AttendeeTest {
                 "https://example.com/profile.png", "5559990000");
     }
 
+    @Test
+    public void disablingNotificationPreferenceKeepsLocationPreference() throws Exception {
+        Map<String, Object> profile = new HashMap<>();
+        profile.put("AttendeeName", "Notifications Test");
+        profile.put("AttendeeEmail", "notificationstest@example.com");
+        profile.put("AttendeeProfile", "https://example.com/profile.png");
+        profile.put("geoLocChecked", false);
+        profile.put("notifChecked", true);
+        Tasks.await(FirebaseFirestore.getInstance()
+                        .collection("attendees").document(testAttendeeId).set(profile),
+                5, TimeUnit.SECONDS);
+
+        onView(withId(R.id.profileImageView)).perform(click());
+        waitForProfileEditable();
+        boolean systemNotificationsAllowed =
+                NotificationPermissionHelper.canDisplayNotifications(
+                        androidx.test.platform.app.InstrumentationRegistry
+                                .getInstrumentation().getTargetContext());
+        if (systemNotificationsAllowed) {
+            onView(withId(R.id.notifSwitch))
+                    .check(matches(ViewMatchers.isChecked()));
+            onView(withId(R.id.notifSwitch)).perform(click());
+        }
+        // If Android permission was denied, loading the profile should
+        // automatically switch off the global push preference instead.
+        onView(withId(R.id.notifSwitch))
+                .check(matches(ViewMatchers.isNotChecked()));
+        onView(withId(R.id.geolocationTrackSwitch))
+                .check(matches(ViewMatchers.isNotChecked()));
+        onView(withId(R.id.cancelButton)).perform(click());
+
+        // Saving a disabled app preference must not require Android permission.
+        waitForProfile("Notifications Test", "notificationstest@example.com",
+                "https://example.com/profile.png", null);
+        DocumentSnapshot saved = Tasks.await(FirebaseFirestore.getInstance()
+                        .collection("attendees").document(testAttendeeId).get(),
+                5, TimeUnit.SECONDS);
+        org.junit.Assert.assertEquals(Boolean.FALSE,
+                saved.getBoolean("notifChecked"));
+        org.junit.Assert.assertEquals(Boolean.FALSE,
+                saved.getBoolean("geoLocChecked"));
+    }
+
+    @Test
+    public void enablingGlobalNotificationsPersistsOnFirstSave() throws Exception {
+        // The runtime permission is exercised manually; this test verifies the
+        // Firestore update when system alerts are already allowed.
+        org.junit.Assume.assumeTrue(
+                "Requires Android notifications to be enabled",
+                NotificationPermissionHelper.canDisplayNotifications(
+                        androidx.test.platform.app.InstrumentationRegistry
+                                .getInstrumentation().getTargetContext()));
+
+        Map<String, Object> profile = new HashMap<>();
+        profile.put("AttendeeName", "Enable Notifications Test");
+        profile.put("AttendeeEmail", "enable@example.com");
+        profile.put("AttendeeProfile", "https://example.com/profile.png");
+        profile.put("geoLocChecked", false);
+        profile.put("notifChecked", false);
+        FirebaseFirestore firestore = FirebaseFirestore.getInstance();
+        Tasks.await(firestore.collection("attendees")
+                        .document(testAttendeeId).set(profile),
+                5, TimeUnit.SECONDS);
+
+        onView(withId(R.id.profileImageView)).perform(click());
+        waitForProfileEditable();
+        onView(withId(R.id.notifSwitch))
+                .check(matches(ViewMatchers.isNotChecked()))
+                .perform(click());
+        onView(withId(R.id.cancelButton)).perform(click());
+
+        long deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(10);
+        while (System.currentTimeMillis() < deadline) {
+            DocumentSnapshot saved = Tasks.await(firestore.collection("attendees")
+                            .document(testAttendeeId).get(),
+                    3, TimeUnit.SECONDS);
+            if (Boolean.TRUE.equals(saved.getBoolean("notifChecked"))) {
+                org.junit.Assert.assertEquals(Boolean.FALSE,
+                        saved.getBoolean("geoLocChecked"));
+                // The displayed state should also survive leaving and reopening.
+                onView(withId(R.id.profileImageView)).perform(click());
+                waitForProfileEditable();
+                onView(withId(R.id.notifSwitch))
+                        .check(matches(ViewMatchers.isChecked()));
+                return;
+            }
+            sleepBriefly();
+        }
+        throw new AssertionError("Global notifications did not save on the first attempt");
+    }
+
+    @Test
+    public void deniedAndroidNotificationPermissionTurnsOffGlobalPreference()
+            throws Exception {
+        org.junit.Assume.assumeFalse(
+                "Only runs when Android notifications are denied",
+                NotificationPermissionHelper.canDisplayNotifications(
+                        androidx.test.platform.app.InstrumentationRegistry
+                                .getInstrumentation().getTargetContext()));
+
+        Map<String, Object> profile = new HashMap<>();
+        profile.put("AttendeeName", "Denied Permission Test");
+        profile.put("AttendeeEmail", "denied@example.com");
+        profile.put("AttendeeProfile", "https://example.com/profile.png");
+        profile.put("geoLocChecked", false);
+        profile.put("notifChecked", true);
+        Tasks.await(FirebaseFirestore.getInstance()
+                        .collection("attendees").document(testAttendeeId).set(profile),
+                5, TimeUnit.SECONDS);
+
+        onView(withId(R.id.profileImageView)).perform(click());
+        waitForProfileEditable();
+        onView(withId(R.id.notifSwitch))
+                .check(matches(ViewMatchers.isNotChecked()));
+        onView(withId(R.id.geolocationTrackSwitch))
+                .check(matches(ViewMatchers.isNotChecked()));
+
+        long deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(10);
+        while (System.currentTimeMillis() < deadline) {
+            DocumentSnapshot saved = Tasks.await(FirebaseFirestore.getInstance()
+                            .collection("attendees").document(testAttendeeId).get(),
+                    3, TimeUnit.SECONDS);
+            if (Boolean.FALSE.equals(saved.getBoolean("notifChecked"))) return;
+            sleepBriefly();
+        }
+        throw new AssertionError("Denied Android permission was not synced to Firestore");
+    }
+
     private void waitForProfileEditable() {
         long deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(10);
         while (System.currentTimeMillis() < deadline) {

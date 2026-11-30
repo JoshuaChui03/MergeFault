@@ -33,6 +33,26 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
     private ImageView homeButton;
     private ImageView eventPosterImageView;
     private ImageView notificationButton;
+
+    private void updateEventNotificationPreference(boolean enabled) {
+        notifySwitch.setEnabled(false);
+        eventRepository.setEventNotificationPreference(eventId, enabled)
+                .addOnSuccessListener(unused -> {
+                    notifySwitch.setEnabled(true);
+                    Toast.makeText(this, enabled
+                                    ? "Event notifications enabled"
+                                    : "Event notifications disabled",
+                            Toast.LENGTH_SHORT).show();
+                })
+                .addOnFailureListener(error -> {
+                    notifySwitch.setChecked(!enabled);
+                    notifySwitch.setEnabled(true);
+                    Log.e("Notifications", "Failed to update preference", error);
+                    Toast.makeText(this, "Unable to update notification setting",
+                            Toast.LENGTH_SHORT).show();
+                });
+    }
+
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -119,22 +139,9 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
 
         notifySwitch.setOnClickListener(v -> {
             boolean enabled = notifySwitch.isChecked();
-            notifySwitch.setEnabled(false);
-            eventRepository.setEventNotificationPreference(eventId, enabled)
-                    .addOnSuccessListener(unused -> {
-                        notifySwitch.setEnabled(true);
-                        Toast.makeText(this, enabled
-                                        ? "Event notifications enabled"
-                                        : "Event notifications disabled",
-                                Toast.LENGTH_SHORT).show();
-                    })
-                    .addOnFailureListener(error -> {
-                        notifySwitch.setChecked(!enabled);
-                        notifySwitch.setEnabled(true);
-                        Log.e("Notifications", "Failed to update preference", error);
-                        Toast.makeText(this, "Unable to update notification setting",
-                                Toast.LENGTH_SHORT).show();
-                    });
+            // This switch only updates the per-event push preference in Firestore.
+            // Android permission is managed through the global profile switch.
+            updateEventNotificationPreference(enabled);
         });
 
         // Set click listener for the "Cancel" button

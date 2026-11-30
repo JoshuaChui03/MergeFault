@@ -52,10 +52,23 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
     private Boolean geoLocChecked;
     private Boolean notifChecked;
     private boolean loadingProfile = true;
+    private boolean profileExists;
+    private boolean notificationRequestPending;
     private String attendeeId;
     private ImageView notificationButton;
     private static final int LOCATION_PERMISSION_REQUEST_CODE = 1001;
-    private static final int NOTIFICATION_PERMISSION_REQUEST_CODE = 99;
+
+    private final ActivityResultLauncher<String> notificationPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(),
+                    granted -> {
+                        notificationRequestPending = false;
+                        if (!granted || !NotificationPermissionHelper.canDisplayNotifications(this)) {
+                            disablePushWhenSystemNotificationsAreOff();
+                            NotificationPermissionHelper.showSettingsDialog(this);
+                        }
+                        // Do not allow a profile save until permission is resolved.
+                        cancelButton.setEnabled(!loadingProfile);
+                    });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -136,24 +149,14 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         // Set click listener for the "Geolocation Tracking" switch
         geoLocSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (loadingProfile) return;
-            if (isChecked) {
-                requestLocationPermission();
-            } else {
-                geoLocSwitch.setChecked(false);
-                Toast.makeText(this, "Permission denied. Please manage permissions in Settings.", Toast.LENGTH_SHORT).show();
-            }
+            if (isChecked) requestLocationPermission();
         });
 
-        // Set click listener for the "Notification Preference" button
+        // This switch controls the Firestore preference, not Android permission.
+        // Turning it off suppresses future attendee messages after profile save.
         notifSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (loadingProfile) return;
-            if (isChecked) {
-                requestNotificationPermission();
-
-            } else {
-                notifSwitch.setChecked(false);
-                Toast.makeText(this, "Permission denied. Please manage permissions in Settings.", Toast.LENGTH_SHORT).show();
-            }
+            if (isChecked) requestNotificationPermission();
         });
     }
 
@@ -211,13 +214,36 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
      * Request notification permission if the attendee enables notifications.
      */
     private void requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS)
-                    != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this,
-                        new String[]{Manifest.permission.POST_NOTIFICATIONS},
-                        NOTIFICATION_PERMISSION_REQUEST_CODE);
-            }
+        if (NotificationPermissionHelper.needsPermissionRequest(this)) {
+            notificationRequestPending = true;
+            cancelButton.setEnabled(false);
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+        } else if (!NotificationPermissionHelper.canDisplayNotifications(this)) {
+            disablePushWhenSystemNotificationsAreOff();
+            NotificationPermissionHelper.showSettingsDialog(this);
+        }
+    }
+
+    /** Keep the global push setting off when Android blocks system alerts. */
+    private void disablePushWhenSystemNotificationsAreOff() {
+        if (loadingProfile || notificationRequestPending || !notifSwitch.isChecked()
+                || NotificationPermissionHelper.canDisplayNotifications(this)) return;
+        notifSwitch.setChecked(false);
+        notifChecked = false;
+        if (profileExists) {
+            attendeeRepository.disablePushForMissingSystemPermission()
+                    .addOnFailureListener(error ->
+                            Log.e("NotificationPreference",
+                                    "Failed to synchronize denied permission", error));
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Permission can also be revoked in Android Settings while away.
+        if (!notificationRequestPending) {
+            disablePushWhenSystemNotificationsAreOff();
         }
     }
 
@@ -240,15 +266,6 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
             } else {
                 Toast.makeText(this, "Location permission denied", Toast.LENGTH_SHORT).show();
                 geoLocSwitch.setChecked(false);
-            }
-        } else if (requestCode == NOTIFICATION_PERMISSION_REQUEST_CODE) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                Toast.makeText(this, "Notification permission granted", Toast.LENGTH_SHORT).show();
-
-            } else {
-                Toast.makeText(this, "Notification permission denied", Toast.LENGTH_SHORT).show();
-                geoLocSwitch.setChecked(false);
-
             }
         }
     }
@@ -289,6 +306,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         attendeeRepository.getCurrentProfile()
                 .addOnSuccessListener(profile -> {
                     attendeeId = attendeeRepository.getCurrentAttendeeId();
+                    profileExists = profile != null;
                     name = profile == null ? null : profile.getName();
                     email = profile == null ? null : profile.getEmailId();
                     phonenumber = profile == null ? null : profile.getPhoneNum();
@@ -312,6 +330,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                     geoLocSwitch.setChecked(geoLocChecked);
                     notifSwitch.setChecked(notifChecked);
                     setProfileLoading(false);
+                    disablePushWhenSystemNotificationsAreOff();
                 })
                 .addOnFailureListener(error -> {
                     Log.e("Profile", "Could not load attendee profile", error);
@@ -332,10 +351,15 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         deleteImageButton.setEnabled(!loading);
         geoLocSwitch.setEnabled(!loading);
         notifSwitch.setEnabled(!loading);
-        cancelButton.setEnabled(!loading);
+        cancelButton.setEnabled(!loading && !notificationRequestPending);
     }
 
     private void saveIfReady() {
+        if (notificationRequestPending) {
+            Toast.makeText(this, "Finish the notification permission request first",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (loadingProfile) {
             Toast.makeText(this, "Wait for profile to load", Toast.LENGTH_SHORT).show();
             return;
@@ -368,7 +392,13 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
             phonenumber = null;
         }
         geoLocChecked = geoLocSwitch.isChecked();
-        notifChecked = notifSwitch.isChecked();
+        boolean wantsPushAlerts = notifSwitch.isChecked();
+        boolean androidAllowsAlerts = NotificationPermissionHelper.canDisplayNotifications(this);
+        notifChecked = wantsPushAlerts && androidAllowsAlerts;
+        if (wantsPushAlerts && !androidAllowsAlerts) {
+            // Reflect the actual saved preference in the switch.
+            notifSwitch.setChecked(false);
+        }
 
         // Resolve the UID before creating a profile or uploading a custom image.
         attendeeRepository.getOrCreateAttendeeId()

@@ -1,5 +1,6 @@
 package com.example.mergefault;
 
+import android.Manifest;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
@@ -80,6 +81,22 @@ public class OrganizerAddEventActivity extends AppCompatActivity
 
     private EventRepository eventRepository;
     private EventMediaRepository eventMediaRepository;
+
+    // Draft creation can finish while Android's notification prompt is open.
+    // Only navigation to the QR screen waits for the permission response.
+    private boolean notificationPermissionPending;
+    private String eventReadyForQrSetup;
+    private Uri posterReadyForQrSetup;
+
+    private final ActivityResultLauncher<String> notificationPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(),
+                    granted -> {
+                        notificationPermissionPending = false;
+                        if (!granted || !NotificationPermissionHelper.canDisplayNotifications(this)) {
+                            NotificationPermissionHelper.showDisabledToast(this);
+                        }
+                        openQrSetupWhenReady();
+                    });
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -221,6 +238,15 @@ public class OrganizerAddEventActivity extends AppCompatActivity
                     placeId
             );
 
+            // Start creating the draft right away. If Android needs to ask for
+            // permission, hold only the transition to the QR setup screen.
+            notificationPermissionPending =
+                    NotificationPermissionHelper.needsPermissionRequest(this);
+            if (notificationPermissionPending) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+            } else if (!NotificationPermissionHelper.canDisplayNotifications(this)) {
+                NotificationPermissionHelper.showDisabledToast(this);
+            }
             addEvent(event);
         });
 
@@ -483,12 +509,11 @@ public class OrganizerAddEventActivity extends AppCompatActivity
                                     downloadUrl
                             );
                 })
-                .addOnSuccessListener(unused ->
-                        switchActivities(
-                                event.getEventID(),
-                                selectedImage
-                        )
-                )
+                .addOnSuccessListener(unused -> {
+                    eventReadyForQrSetup = event.getEventID();
+                    posterReadyForQrSetup = selectedImage;
+                    openQrSetupWhenReady();
+                })
                 .addOnFailureListener(error -> {
                     createEventButton.setEnabled(true);
 
@@ -504,6 +529,22 @@ public class OrganizerAddEventActivity extends AppCompatActivity
                             Toast.LENGTH_SHORT
                     ).show();
                 });
+    }
+
+    /**
+     * Navigates after both the draft is saved and the permission prompt has
+     * been answered (or no runtime permission request was necessary).
+     */
+    private void openQrSetupWhenReady() {
+        if (notificationPermissionPending || eventReadyForQrSetup == null) {
+            return;
+        }
+
+        String readyEventId = eventReadyForQrSetup;
+        Uri readyPoster = posterReadyForQrSetup;
+        eventReadyForQrSetup = null;
+        posterReadyForQrSetup = null;
+        switchActivities(readyEventId, readyPoster);
     }
 
     /**

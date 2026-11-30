@@ -39,6 +39,7 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
     private ImageView profileImageView;
     private ImageView eventPoster;
     private ImageView notificationButton;
+
     /**
      * @see AttendeeBrowsePostedEventsActivity
      * this Activity displays event details and a button that signs up attendees to the event
@@ -179,6 +180,8 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
         signUpButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                // Signing up only creates a membership; notification permission
+                // is managed through the global profile preference.
                 AddAttendee();
             }
         });

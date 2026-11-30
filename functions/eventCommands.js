@@ -1,6 +1,7 @@
 const {onCall, HttpsError} = require("firebase-functions/v2/https");
 const {deliverNotification} = require("./notificationDelivery");
-const {eligibleAttendee} = require("./notificationPolicy");
+const {receivesAttendeeHistory, eligibleAttendee} =
+  require("./notificationPolicy");
 const logger = require("firebase-functions/logger");
 
 const {FieldValue, getFirestore} = require("firebase-admin/firestore");
@@ -969,15 +970,20 @@ exports.sendEventNotification = onCall(async (request) => {
   const db = getFirestore();
   const members = await db.collection("events").doc(eventId)
       .collection("attendees").get();
-  const selected = await Promise.all(members.docs.map(async (member) => {
+  // Membership determines who gets an inbox record. Both preferences
+  // determine who also gets a system push attempt.
+  const recipientIds = members.docs.filter((member) =>
+    receivesAttendeeHistory(member.data())).map((member) => member.id);
+  const selectedForPush = await Promise.all(members.docs.map(async (member) => {
+    if (member.data().notifyEnabled === false) return null;
     const profile = await db.collection("attendees").doc(member.id).get();
     return eligibleAttendee(member.data(),
         profile.exists ? profile.data() : null) ? member.id : null;
   }));
-  const recipientIds = selected.filter((uid) => uid !== null);
+  const pushRecipients = selectedForPush.filter((uid) => uid !== null);
 
   const result = await deliverNotification({
-    db, messaging: getMessaging(), recipients: recipientIds,
+    db, messaging: getMessaging(), recipients: recipientIds, pushRecipients,
     title: eventName, body: message, eventId,
     audience: "attendee",
   });

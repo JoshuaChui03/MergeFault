@@ -93,6 +93,48 @@ test("stores notifications without an FCM token", async () => {
       "eventInstanceId"), false);
 });
 
+test("saves history for all while pushing to opted-in users", async () => {
+  const db = fakeDb(new Map([
+    ["globalOff", "token1"], ["eventOff", "token2"],
+    ["bothOn", "token3"],
+  ]));
+  let pushCalls = 0;
+  const messaging = {
+    async sendEachForMulticast(payload) {
+      pushCalls++;
+      assert.deepEqual(payload.tokens, ["token3"]);
+      return {successCount: 1, failureCount: 0,
+        responses: [{success: true}]};
+    },
+  };
+  const result = await deliverNotification({
+    db, messaging, recipients: ["globalOff", "eventOff", "bothOn"],
+    pushRecipients: ["bothOn"], title: "Event", body: "Update",
+    eventId: "event1", audience: "attendee",
+  });
+  assert.equal(result.saved, 3);
+  assert.equal(result.accepted, 1);
+  assert.equal(pushCalls, 1);
+  assert.equal(db.history.size, 3);
+});
+
+test("no eligible push recipients still saves the inbox", async () => {
+  const db = fakeDb(new Map([["user1", "token1"]]));
+  const messaging = {
+    async sendEachForMulticast() {
+      assert.fail("FCM must not be called for a push opt-out");
+    },
+  };
+  const result = await deliverNotification({
+    db, messaging, recipients: ["user1"], pushRecipients: [],
+    title: "Event", body: "Update", eventId: "event1",
+    audience: "attendee",
+  });
+  assert.equal(result.saved, 1);
+  assert.equal(result.accepted, 0);
+  assert.equal(db.history.size, 1);
+});
+
 test("delivers only supplied users and keeps replays idempotent", async () => {
   const db = fakeDb(new Map([
     ["user1", "token1"], ["user2", "token2"],
