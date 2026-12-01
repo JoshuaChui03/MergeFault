@@ -48,6 +48,7 @@ public class OrganizerEventOptions extends AppCompatActivity {
         shareButton = findViewById(R.id.shareQR);
         homeButton = findViewById(R.id.logoImageView);
         ImageView notificationButton = findViewById(R.id.notifBellImageView);
+        NotificationBellHelper.bind(notificationButton);
 
         // Receive eventId from the previous activity
         Intent receiverIntent = getIntent();

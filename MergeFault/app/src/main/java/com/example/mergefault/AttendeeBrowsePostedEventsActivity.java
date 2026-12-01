@@ -61,6 +61,7 @@ public class AttendeeBrowsePostedEventsActivity extends AppCompatActivity {
         homeIcon = findViewById(R.id.imageView);
         cancelButton = findViewById(R.id.cancelButton);
         notificationButton = findViewById(R.id.notifBellImageView);
+        NotificationBellHelper.bind(notificationButton);
 
         attendeeRepository = new AttendeeRepository();
         eventRepository = new EventRepository();

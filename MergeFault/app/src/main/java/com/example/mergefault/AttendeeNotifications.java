@@ -7,7 +7,6 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.ListView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -36,12 +35,6 @@ public class AttendeeNotifications extends AppCompatActivity {
         notificationsSetText = findViewById(R.id.reuseText);
         cancelButton = findViewById(R.id.cancelButton);
         notificationsSetText.setText("Notifications");
-
-        Toast.makeText(
-                this,
-                "Please ensure notification preferences are turned on to receive notifications",
-                Toast.LENGTH_LONG
-        ).show();
 
         adapter = new ArrayAdapter<>(
                 this,
@@ -72,6 +65,7 @@ public class AttendeeNotifications extends AppCompatActivity {
             List<NotificationRepository.StoredNotification> notifications
     ) {
         List<String> displayNotifications = new ArrayList<>();
+        List<String> unreadIds = new ArrayList<>();
 
         for (NotificationRepository.StoredNotification notification : notifications) {
             displayNotifications.add(
@@ -79,10 +73,21 @@ public class AttendeeNotifications extends AppCompatActivity {
                             + ": "
                             + notification.getMessage()
             );
+            if (!notification.isRead()) {
+                unreadIds.add(notification.getId());
+            }
         }
 
         adapter.clear();
         adapter.addAll(displayNotifications);
         adapter.notifyDataSetChanged();
+
+        // Mark only the notifications actually loaded into the inbox as read.
+        // A message arriving afterward stays unread until the inbox is opened again.
+        if (!unreadIds.isEmpty()) {
+            notificationRepository.markNotificationsRead(unreadIds)
+                    .addOnFailureListener(error ->
+                            Log.e("Notifications", "Failed to mark inbox read", error));
+        }
     }
 }

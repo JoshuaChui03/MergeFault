@@ -68,6 +68,7 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
         eventPosterImageView = findViewById(R.id.eventPoster);
         notifySwitch = findViewById(R.id.notifSwitch);
         notificationButton = findViewById(R.id.notifBellImageView);
+        NotificationBellHelper.bind(notificationButton);
 
         // Get the intent that started this activity
         Intent intent = getIntent();

@@ -80,6 +80,31 @@ public class NotificationRepositoryTest {
                         "Recent Message".equals(notification.getMessage())));
     }
 
+    @Test
+    public void testMarkNotificationsReadUpdatesFirestore() throws Exception {
+        DocumentReference notificationRef = notificationsRef.document();
+        java.util.Map<String, Object> data = new java.util.HashMap<>();
+        data.put("title", "Unread Item");
+        data.put("message", "Mark this as read");
+        data.put("isRead", false);
+        Tasks.await(notificationRef.set(data), TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        createdDocuments.add(notificationRef);
+
+        List<NotificationRepository.StoredNotification> records = Tasks.await(
+                repository.getNotifications(), TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        NotificationRepository.StoredNotification unread = records.stream()
+                .filter(record -> notificationRef.getId().equals(record.getId()))
+                .findFirst().orElseThrow(AssertionError::new);
+        assertEquals(false, unread.isRead());
+
+        Tasks.await(repository.markNotificationsRead(
+                java.util.Collections.singletonList(unread.getId())),
+                TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        DocumentSnapshot saved = Tasks.await(notificationRef.get(),
+                TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        assertEquals(true, saved.getBoolean("isRead"));
+    }
+
     @After
     public void cleanup() throws Exception {
         // Instrumented tests use firebase.instrumentation.json's permissive rules.

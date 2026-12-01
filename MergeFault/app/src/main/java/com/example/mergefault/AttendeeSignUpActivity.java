@@ -59,6 +59,7 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
         profileImageView = findViewById(R.id.ProfilePicture);
         eventPoster = findViewById(R.id.eventPoster);
         notificationButton = findViewById(R.id.notifBellImageView);
+        NotificationBellHelper.bind(notificationButton);
 
         // Receive eventId and parentActivity from the previous activity
         Intent intent = getIntent();

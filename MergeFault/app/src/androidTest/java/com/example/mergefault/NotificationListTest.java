@@ -80,6 +80,7 @@ public class NotificationListTest {
 
         Map<String, Object> notification1 = new HashMap<>();
         notification1.put("OwnerUid", ownerUid);
+        notification1.put("isRead", false);
         notification1.put("title", "Notification 1");
         notification1.put(
                 "message",
@@ -88,6 +89,7 @@ public class NotificationListTest {
 
         Map<String, Object> notification2 = new HashMap<>();
         notification2.put("OwnerUid", ownerUid);
+        notification2.put("isRead", false);
         notification2.put("title", "Notification 2");
         notification2.put(
                 "message",
@@ -181,6 +183,31 @@ public class NotificationListTest {
         onData(is(TEST_NOTIFICATION_2))
                 .inAdapterView(withId(R.id.myEventListView))
                 .check(matches(isDisplayed()));
+
+        // Opening the inbox marks the records that were displayed as read.
+        waitForNotificationRead(TEST_NOTIFICATION_1_ID);
+        waitForNotificationRead(TEST_NOTIFICATION_2_ID);
+    }
+
+    private void waitForNotificationRead(String notificationId) {
+        DocumentReference ref = db.collection("notifications")
+                .document(ownerUid)
+                .collection("allnotifications")
+                .document(notificationId);
+        long deadline = System.currentTimeMillis()
+                + TimeUnit.SECONDS.toMillis(10);
+        while (System.currentTimeMillis() < deadline) {
+            try {
+                if (Boolean.TRUE.equals(Tasks.await(ref.get(), 3, TimeUnit.SECONDS)
+                        .getBoolean("isRead"))) {
+                    return;
+                }
+                Thread.sleep(100);
+            } catch (Exception error) {
+                throw new AssertionError("Failed waiting for notification read", error);
+            }
+        }
+        throw new AssertionError("Notification not marked read: " + notificationId);
     }
 
     private void waitForAdapterItem(

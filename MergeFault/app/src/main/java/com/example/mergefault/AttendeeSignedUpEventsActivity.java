@@ -62,6 +62,7 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
         profileImageView = findViewById(R.id.pfpImageView);
         cancelButton = findViewById(R.id.cancelButton);
         notificationButton = findViewById(R.id.notifBellImageView);
+        NotificationBellHelper.bind(notificationButton);
 
         attendeeRepository = new AttendeeRepository();
         eventRepository = new EventRepository();

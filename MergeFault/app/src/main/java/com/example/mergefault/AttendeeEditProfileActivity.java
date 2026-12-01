@@ -87,6 +87,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         geoLocSwitch = findViewById(R.id.geolocationTrackSwitch);
         notifSwitch = findViewById(R.id.notifSwitch);
         notificationButton = findViewById(R.id.notifBellImageView);
+        NotificationBellHelper.bind(notificationButton);
 
         attendeeRepository = new AttendeeRepository();
         setProfileLoading(true);
