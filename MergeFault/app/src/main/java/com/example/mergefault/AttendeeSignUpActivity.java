@@ -8,7 +8,6 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
-import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
@@ -19,7 +18,6 @@ import com.example.mergefault.data.EventRepository;
 import com.squareup.picasso.Picasso;
 
 import java.util.Date;
-import java.util.Objects;
 
 
 /**
@@ -86,6 +84,8 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
                                 AttendeeSignUpActivity.this,
                                 AttendeeHomeActivity.class
                         );
+                        homeIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                         startActivity(homeIntent);
                         finish();
                         return;
@@ -128,40 +128,16 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
                         )
                 );
 
-        // Set click listener for the "Cancel" button
-        cancelButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (Objects.equals(parentActivity, "AttendeeHome")) {
-                    Intent intent = new Intent(AttendeeSignUpActivity.this, AttendeeHomeActivity.class);
-                    startActivity(intent);
-                    finish();
-                } else {
-                    switchActivities();
-                }
-            }
-        });
-
-        // Set what happens when the back button is pressed
-        OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                if (Objects.equals(parentActivity, "AttendeeHome")) {
-                    Intent intent = new Intent(AttendeeSignUpActivity.this, AttendeeHomeActivity.class);
-                    startActivity(intent);
-                    finish();
-                } else {
-                    switchActivities();
-                }
-            }
-        };
-        AttendeeSignUpActivity.this.getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
+        // The caller (Browse Events or QR Scanner's Home) is still underneath.
+        // Cancelling signup should return there without creating a duplicate.
+        cancelButton.setOnClickListener(v -> finish());
 
         // Set click listener for the Logo
         homeButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 Intent intent = new Intent(AttendeeSignUpActivity.this, AttendeeHomeActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(intent);
                 finish();
             }
@@ -284,12 +260,14 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
                 );
     }
 
-    /**
-     * This switches the activity from this to AttendeeBrowsePostedEventsActivity
-     */
+    /** Return to Browse when launched from Home's QR scanner, or reveal the
+     * existing Browse screen when signup began by selecting an event there. */
     public void switchActivities() {
-        Intent intent = new Intent(AttendeeSignUpActivity.this, AttendeeBrowsePostedEventsActivity.class);
-        startActivity(intent);
+        if ("AttendeeHome".equals(parentActivity)) {
+            // Preserve the previous success destination for QR promotions.
+            Intent intent = new Intent(this, AttendeeBrowsePostedEventsActivity.class);
+            startActivity(intent);
+        }
         finish();
     }
 

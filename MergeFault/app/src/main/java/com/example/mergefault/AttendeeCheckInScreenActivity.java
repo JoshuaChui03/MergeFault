@@ -11,7 +11,6 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
-import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -76,11 +75,6 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
                                 Toast.LENGTH_SHORT
                         ).show();
 
-                        Intent homeIntent = new Intent(
-                                AttendeeCheckInScreenActivity.this,
-                                AttendeeHomeActivity.class
-                        );
-                        startActivity(homeIntent);
                         finish();
                         return;
                     }
@@ -130,26 +124,8 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
             }
         });
 
-        // Set click listener for the "Cancel" button
-        cancelButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(AttendeeCheckInScreenActivity.this, AttendeeHomeActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        });
-
-        // Set what happens when back button is pressed
-        OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                Intent intent = new Intent(AttendeeCheckInScreenActivity.this, AttendeeHomeActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        };
-        AttendeeCheckInScreenActivity.this.getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
+        // Home remains underneath this screen after the QR scanner completes.
+        cancelButton.setOnClickListener(v -> finish());
     }
 
     /**
@@ -280,11 +256,6 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
                         ).show();
                     }
 
-                    Intent homeIntent = new Intent(
-                            AttendeeCheckInScreenActivity.this,
-                            AttendeeHomeActivity.class
-                    );
-                    startActivity(homeIntent);
                     finish();
                 })
                 .addOnFailureListener(error -> {

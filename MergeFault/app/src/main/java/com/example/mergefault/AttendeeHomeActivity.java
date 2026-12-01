@@ -70,7 +70,6 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                                 );
                                 intent.putExtra("eventId", eventId);
                                 startActivity(intent);
-                                finish();
                             } else if (Objects.equals(action, "Promotion")) {
                                 Intent intent = new Intent(
                                         AttendeeHomeActivity.this,
@@ -82,7 +81,6 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                                         "AttendeeHome"
                                 );
                                 startActivity(intent);
-                                finish();
                             }
 
                             return;
@@ -134,7 +132,6 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                 if (hasProfile) {
                     Intent intent = new Intent(AttendeeHomeActivity.this, AttendeeSignedUpEventsActivity.class);
                     startActivity(intent);
-                    finish();
                 } else {
                     Toast.makeText(getApplicationContext(),"You have no profile", Toast.LENGTH_SHORT).show();
                 }
@@ -148,7 +145,6 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                 if (hasProfile) {
                     Intent intent = new Intent(AttendeeHomeActivity.this, AttendeeBrowsePostedEventsActivity.class);
                     startActivity(intent);
-                    finish();
                 } else {
                     Toast.makeText(getApplicationContext(),"You have no profile", Toast.LENGTH_SHORT).show();
                 }

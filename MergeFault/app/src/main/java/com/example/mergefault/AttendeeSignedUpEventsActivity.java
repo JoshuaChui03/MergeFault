@@ -9,7 +9,6 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.ListView;
 
-import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
@@ -36,6 +35,7 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
     private AttendeeRepository attendeeRepository;
     private EventRepository eventRepository;
     private EventRepository.Subscription eventsListenerRegistration;
+    private int listGeneration;
     private ImageView homeIcon;
     private Button cancelButton;
     private ImageView notificationButton;
@@ -75,56 +75,6 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
         eventArrayAdapter = new EventArrayAdapter(this, signedUpEventDataList);
         signedUpEventsList.setAdapter(eventArrayAdapter);
 
-        // Listen for event changes through the repository.
-        eventsListenerRegistration = eventRepository.listenToPublishedEvents(
-                new EventRepository.EventsListener() {
-                    @Override
-                    public void onEventsChanged(List<Event> events) {
-                        signedUpEventDataList.clear();
-                        eventArrayAdapter.notifyDataSetChanged();
-
-                        Date currentTime = new Date();
-                        for (Event event : events) {
-                            if (event.getDateTime() == null) {
-                                Log.w(
-                                        "Firestore",
-                                        "Skipping event with no DateTime: " +
-                                                event.getEventID()
-                                );
-                                continue;
-                            }
-
-                            if (currentTime.before(event.getDateTime().getTime())) {
-                                eventRepository
-                                        .isAttendeeSignedUp(event.getEventID())
-                                        .addOnSuccessListener(isSignedUp -> {
-                                            if (isSignedUp) {
-                                                signedUpEventDataList.add(event);
-                                                eventArrayAdapter
-                                                        .notifyDataSetChanged();
-                                            }
-                                        })
-                                        .addOnFailureListener(error ->
-                                                Log.e(
-                                                        "Firestore",
-                                                        "Failed to check event sign-up",
-                                                        error
-                                                )
-                                        );
-                            }
-                        }
-                    }
-
-                    @Override
-                    public void onError(Exception error) {
-                        Log.e(
-                                "Firestore",
-                                "Failed to listen for events",
-                                error
-                        );
-                    }
-                });
-
         // Set click listener for notification icon
         notificationButton.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -137,36 +87,19 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
             }
         });
 
-        // Set click listener for Logo
+        // Logo returns to the existing Attendee Home.
         homeIcon.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 Intent intent = new Intent(AttendeeSignedUpEventsActivity.this, AttendeeHomeActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(intent);
                 finish();
             }
         });
 
-        // Set click listener for "Cancel" button
-        cancelButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(AttendeeSignedUpEventsActivity.this, AttendeeHomeActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        });
-
-        // Set what happens if the back button is pressed
-        OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                Intent intent = new Intent(AttendeeSignedUpEventsActivity.this, AttendeeHomeActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        };
-        AttendeeSignedUpEventsActivity.this.getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
+        // Back closes My Events and reveals the existing Attendee Home.
+        cancelButton.setOnClickListener(v -> finish());
 
         // Set click listener signed up event list
         signedUpEventsList.setOnItemClickListener(new AdapterView.OnItemClickListener() {
@@ -176,7 +109,6 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
                 Intent intent = new Intent(AttendeeSignedUpEventsActivity.this, AttendeeViewEventDetailsActivity.class);
                 intent.putExtra("eventId", selectedEventId);
                 startActivity(intent);
-                finish();
             }
         });
 
@@ -219,11 +151,85 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onDestroy() {
+    protected void onResume() {
+        super.onResume();
+        int generation = ++listGeneration;
+        listenToSignedUpEvents(generation);
+    }
+
+    private void listenToSignedUpEvents(int generation) {
+        // Restart this listener whenever My Events becomes visible again.
+        // Membership changes (such as Withdraw) do not update event documents.
+        eventsListenerRegistration = eventRepository.listenToPublishedEvents(
+                new EventRepository.EventsListener() {
+                    @Override
+                    public void onEventsChanged(List<Event> events) {
+                        if (generation != listGeneration) {
+                            return;
+                        }
+                        signedUpEventDataList.clear();
+                        eventArrayAdapter.notifyDataSetChanged();
+
+                        Date currentTime = new Date();
+                        for (Event event : events) {
+                            if (event.getDateTime() == null) {
+                                Log.w(
+                                        "Firestore",
+                                        "Skipping event with no DateTime: " +
+                                                event.getEventID()
+                                );
+                                continue;
+                            }
+
+                            if (currentTime.before(event.getDateTime().getTime())) {
+                                eventRepository
+                                        .isAttendeeSignedUp(event.getEventID())
+                                        .addOnSuccessListener(isSignedUp -> {
+                                            if (generation != listGeneration) {
+                                                return;
+                                            }
+                                            if (isSignedUp) {
+                                                signedUpEventDataList.add(event);
+                                                eventArrayAdapter
+                                                        .notifyDataSetChanged();
+                                            }
+                                        })
+                                        .addOnFailureListener(error ->
+                                                Log.e(
+                                                        "Firestore",
+                                                        "Failed to check event sign-up",
+                                                        error
+                                                )
+                                        );
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void onError(Exception error) {
+                        if (generation != listGeneration) {
+                            return;
+                        }
+                        Log.e(
+                                "Firestore",
+                                "Failed to listen for events",
+                                error
+                        );
+                    }
+                });
+
+    }
+
+    @Override
+    protected void onPause() {
+        // Stop the old list while a details/profile screen is open. Reopening
+        // My Events re-queries membership, including any withdrawals.
+        listGeneration++;
         if (eventsListenerRegistration != null) {
             eventsListenerRegistration.remove();
+            eventsListenerRegistration = null;
         }
-        super.onDestroy();
+        super.onPause();
     }
 
 }

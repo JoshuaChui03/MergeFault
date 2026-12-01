@@ -9,7 +9,6 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.ListView;
 
-import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
@@ -110,11 +109,12 @@ public class AttendeeBrowsePostedEventsActivity extends AppCompatActivity {
                     }
                 });
 
-        // Set click listener for Logo
+        // Logo returns to the existing Attendee Home.
         homeIcon.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 Intent intent = new Intent(AttendeeBrowsePostedEventsActivity.this, AttendeeHomeActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(intent);
                 finish();
             }
@@ -132,26 +132,8 @@ public class AttendeeBrowsePostedEventsActivity extends AppCompatActivity {
             }
         });
 
-        // Set click listener for the "Cancel" button
-        cancelButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(AttendeeBrowsePostedEventsActivity.this, AttendeeHomeActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        });
-
-        // Set what happens when back button is pressed
-        OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                Intent intent = new Intent(AttendeeBrowsePostedEventsActivity.this, AttendeeHomeActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        };
-        AttendeeBrowsePostedEventsActivity.this.getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
+        // Back closes Browse and reveals the existing Attendee Home.
+        cancelButton.setOnClickListener(v -> finish());
 
         // Set click listener for the event list
         eventsList.setOnItemClickListener(new AdapterView.OnItemClickListener() {
@@ -161,7 +143,6 @@ public class AttendeeBrowsePostedEventsActivity extends AppCompatActivity {
                 Intent intent = new Intent(AttendeeBrowsePostedEventsActivity.this, AttendeeSignUpActivity.class);
                 intent.putExtra("eventId", selectedEventId);
                 startActivity(intent);
-                finish();
             }
         });
 

@@ -8,7 +8,6 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
 import android.widget.Toast;
-import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
@@ -147,26 +146,8 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
             updateEventNotificationPreference(enabled);
         });
 
-        // Set click listener for the "Cancel" button
-        cancelButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(AttendeeViewEventDetailsActivity.this, AttendeeSignedUpEventsActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        });
-
-        // Set what happens when the back button is pressed
-        OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                Intent intent = new Intent(AttendeeViewEventDetailsActivity.this, AttendeeSignedUpEventsActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        };
-        AttendeeViewEventDetailsActivity.this.getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
+        // Back closes Event Details, revealing the original My Events screen.
+        cancelButton.setOnClickListener(v -> finish());
 
         // Set click listener for the "Withdraw" button
         withdrawButton.setOnClickListener(new View.OnClickListener() {
@@ -183,11 +164,7 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
                                     Toast.LENGTH_SHORT
                             ).show();
 
-                            Intent detailsIntent = new Intent(
-                                    AttendeeViewEventDetailsActivity.this,
-                                    AttendeeSignedUpEventsActivity.class
-                            );
-                            startActivity(detailsIntent);
+                            // My Events refreshes membership in onResume().
                             finish();
                         })
                         .addOnFailureListener(error -> {
@@ -213,6 +190,7 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
             @Override
             public void onClick(View v) {
                 Intent intent = new Intent(AttendeeViewEventDetailsActivity.this, AttendeeHomeActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(intent);
                 finish();
             }
