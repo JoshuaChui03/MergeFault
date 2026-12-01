@@ -41,7 +41,6 @@ public class AdminHomeActivity extends AppCompatActivity{
             public void onClick(View v) {
                 Intent intent = new Intent(AdminHomeActivity.this, AdminManageEvents.class);
                 startActivity(intent);
-                finish();
             }
         });
 
@@ -51,7 +50,6 @@ public class AdminHomeActivity extends AppCompatActivity{
             public void onClick(View v) {
                 Intent intent = new Intent(AdminHomeActivity.this, AdminManageProfiles.class);
                 startActivity(intent);
-                finish();
             }
         });
 
@@ -61,7 +59,6 @@ public class AdminHomeActivity extends AppCompatActivity{
             public void onClick(View v) {
                 Intent intent = new Intent(AdminHomeActivity.this, AdminManageImages.class);
                 startActivity(intent);
-                finish();
             }
         });
 
@@ -90,7 +87,10 @@ public class AdminHomeActivity extends AppCompatActivity{
         exitPending = true;
         new DemoAdminRepository().lock()
                 .addOnSuccessListener(unused -> {
-                    startActivity(new Intent(this, MainActivity.class));
+                    Intent intent = new Intent(this, MainActivity.class);
+                    intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                            | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    startActivity(intent);
                     finish();
                 })
                 .addOnFailureListener(error -> {

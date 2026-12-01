@@ -1,7 +1,6 @@
 package com.example.mergefault;
 
 import android.app.AlertDialog;
-import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -11,7 +10,6 @@ import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.Toast;
 
-import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -89,35 +87,10 @@ public class AdminManageImages extends AppCompatActivity{
                 }
         );
 
-        // Set click listener for the "Cancel" button
-        cancelButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(AdminManageImages.this, AdminHomeActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        });
-        // Set what happens when back button is pressed
-        OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                Intent intent = new Intent(AdminManageImages.this, AdminHomeActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        };
-        AdminManageImages.this.getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
-
-        // Set click listener for the Logo
-        homeButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(AdminManageImages.this, AdminHomeActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        });
+        // Back reveals the existing Admin Home activity.
+        cancelButton.setOnClickListener(v -> finish());
+        // The logo also returns to the admin menu without creating a new one.
+        homeButton.setOnClickListener(v -> finish());
     }
 
     /**
