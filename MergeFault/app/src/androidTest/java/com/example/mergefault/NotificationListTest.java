@@ -1,9 +1,12 @@
 package com.example.mergefault;
 
+import android.content.Intent;
 import android.widget.Adapter;
 import android.widget.AdapterView;
 
 import androidx.test.core.app.ActivityScenario;
+import androidx.test.core.app.ApplicationProvider;
+import androidx.test.espresso.intent.Intents;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import com.google.android.gms.tasks.Tasks;
@@ -23,9 +26,13 @@ import java.util.concurrent.TimeUnit;
 
 import static androidx.test.espresso.Espresso.onData;
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.intent.Intents.intended;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.is;
 
 @RunWith(AndroidJUnit4.class)
@@ -120,9 +127,13 @@ public class NotificationListTest {
          * The activity is deliberately launched AFTER the test
          * notifications exist.
          */
-        scenario = ActivityScenario.launch(
+        Intent intent = new Intent(
+                ApplicationProvider.getApplicationContext(),
                 AttendeeNotifications.class
         );
+        intent.putExtra(AttendeeNotifications.EXTRA_HOME_ROLE,
+                AttendeeNotifications.ROLE_ATTENDEE);
+        scenario = ActivityScenario.launch(intent);
     }
 
     @After
@@ -187,6 +198,39 @@ public class NotificationListTest {
         // Opening the inbox marks the records that were displayed as read.
         waitForNotificationRead(TEST_NOTIFICATION_1_ID);
         waitForNotificationRead(TEST_NOTIFICATION_2_ID);
+    }
+
+    @Test
+    public void notificationLogoOpensAttendeeHome() {
+        onView(withId(R.id.cancelButton)).check(matches(withText("Back")));
+
+        Intents.init();
+        try {
+            onView(withId(R.id.imageView)).perform(click());
+            intended(hasComponent(AttendeeHomeActivity.class.getName()));
+        } finally {
+            Intents.release();
+        }
+    }
+
+    @Test
+    public void notificationLogoOpensOrganizerHome() {
+        scenario.close();
+        Intent intent = new Intent(
+                ApplicationProvider.getApplicationContext(),
+                AttendeeNotifications.class
+        );
+        intent.putExtra(AttendeeNotifications.EXTRA_HOME_ROLE,
+                AttendeeNotifications.ROLE_ORGANIZER);
+        scenario = ActivityScenario.launch(intent);
+
+        Intents.init();
+        try {
+            onView(withId(R.id.imageView)).perform(click());
+            intended(hasComponent(OrganizerHomeActivity.class.getName()));
+        } finally {
+            Intents.release();
+        }
     }
 
     private void waitForNotificationRead(String notificationId) {

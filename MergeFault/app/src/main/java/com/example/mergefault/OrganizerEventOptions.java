@@ -100,6 +100,8 @@ public class OrganizerEventOptions extends AppCompatActivity {
             @Override
             public void onClick(View v) {
                 Intent intent = new Intent(OrganizerEventOptions.this, AttendeeNotifications.class);
+                intent.putExtra(AttendeeNotifications.EXTRA_HOME_ROLE,
+                        AttendeeNotifications.ROLE_ORGANIZER);
                 startActivity(intent);
 
             }

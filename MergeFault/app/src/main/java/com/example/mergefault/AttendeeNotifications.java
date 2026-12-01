@@ -1,11 +1,13 @@
 package com.example.mergefault;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.ListView;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -19,6 +21,10 @@ import java.util.List;
  * Activity for displaying notifications to the attendee.
  */
 public class AttendeeNotifications extends AppCompatActivity {
+
+    public static final String EXTRA_HOME_ROLE = "notificationHomeRole";
+    public static final String ROLE_ATTENDEE = "attendee";
+    public static final String ROLE_ORGANIZER = "organizer";
 
     private ListView notificationsListView;
     private TextView notificationsSetText;
@@ -34,6 +40,7 @@ public class AttendeeNotifications extends AppCompatActivity {
         notificationsListView = findViewById(R.id.myEventListView);
         notificationsSetText = findViewById(R.id.reuseText);
         cancelButton = findViewById(R.id.cancelButton);
+        ImageView logo = findViewById(R.id.imageView);
         notificationsSetText.setText("Notifications");
 
         adapter = new ArrayAdapter<>(
@@ -46,7 +53,22 @@ public class AttendeeNotifications extends AppCompatActivity {
         notificationRepository = new NotificationRepository();
         loadNotifications();
 
+        // Back returns to the screen that opened notification history.
         cancelButton.setOnClickListener(v -> finish());
+        // The logo is a shortcut to the home screen of the originating role.
+        logo.setOnClickListener(v -> returnToRoleHome());
+    }
+
+    private void returnToRoleHome() {
+        String role = getIntent().getStringExtra(EXTRA_HOME_ROLE);
+        Class<?> home = ROLE_ORGANIZER.equals(role)
+                ? OrganizerHomeActivity.class
+                : AttendeeHomeActivity.class;
+        Intent intent = new Intent(this, home);
+        // Reuse an existing home activity where possible and discard intermediate screens.
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(intent);
+        finish();
     }
 
     /** Loads the authenticated user's saved notifications through the repository. */

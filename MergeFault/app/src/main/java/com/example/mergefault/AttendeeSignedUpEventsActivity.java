@@ -130,6 +130,8 @@ public class AttendeeSignedUpEventsActivity extends AppCompatActivity {
             @Override
             public void onClick(View v) {
                 Intent intent = new Intent(AttendeeSignedUpEventsActivity.this, AttendeeNotifications.class);
+                intent.putExtra(AttendeeNotifications.EXTRA_HOME_ROLE,
+                        AttendeeNotifications.ROLE_ATTENDEE);
                 startActivity(intent);
 
             }
