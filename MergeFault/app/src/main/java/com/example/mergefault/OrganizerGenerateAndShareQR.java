@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
 import android.net.Uri;
+import android.util.Log;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -40,6 +41,9 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
     private Bitmap promoteBitmap;
     private Uri checkInUri;
     private Uri promoteUri;
+    private boolean setupCompleted;
+    private boolean setupFailed;
+    private boolean discardingDraft;
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -65,29 +69,28 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
         checkInBitmap = generateQRCode("CheckIn." + eventId, checkInQRImageView, "CheckIn");
         promoteBitmap = generateQRCode("Promotion."  + eventId, promoteQRImageView, "Promotion");
 
-        if (checkInUri == null || promoteUri == null) {
-            Toast.makeText(
-                    this,
-                    "Failed to generate QR code image",
-                    Toast.LENGTH_SHORT
-            ).show();
-            return;
-        }
+        // A new event is not ready to share until QR uploads and the publish
+        // command have both succeeded. This screen is a completion step.
+        setShareEnabled(false);
+        cancelButton.setText("Finishing setup...");
+        cancelButton.setEnabled(false);
+        homeButton.setEnabled(false);
 
-        eventMediaRepository
-                .uploadEventQrCodes(
-                        eventId,
-                        checkInUri,
-                        promoteUri
-                )
-                .onSuccessTask(unused -> eventRepository.publishEvent(eventId))
-                .addOnFailureListener(error ->
-                        Toast.makeText(
-                                OrganizerGenerateAndShareQR.this,
-                                "Failed to finish event setup",
-                                Toast.LENGTH_SHORT
-                        ).show()
-                );
+        if (checkInUri == null || promoteUri == null) {
+            onSetupFailed(null);
+        } else {
+            eventMediaRepository
+                    .uploadEventQrCodes(eventId, checkInUri, promoteUri)
+                    .onSuccessTask(unused -> eventRepository.publishEvent(eventId))
+                    .addOnSuccessListener(unused -> {
+                        setupCompleted = true;
+                        setShareEnabled(true);
+                        cancelButton.setText("Done");
+                        cancelButton.setEnabled(true);
+                        homeButton.setEnabled(true);
+                    })
+                    .addOnFailureListener(this::onSetupFailed);
+        }
 
         // Set click listener for the "Share Check-In" button
         shareCheckInButton.setOnClickListener(new View.OnClickListener() {
@@ -126,34 +129,75 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
             }
         });
 
-        // Set click listener for the Logo
-        homeButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(OrganizerGenerateAndShareQR.this, OrganizerHomeActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        });
+        // After publication, both the logo and Done return to the existing
+        // organizer menu. On failure, either action discards the draft first.
+        homeButton.setOnClickListener(v -> leaveQrSetup());
+        cancelButton.setOnClickListener(v -> leaveQrSetup());
 
-        // Set click listener for the "Cancel" button
-        cancelButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent defaultIntent = new Intent(OrganizerGenerateAndShareQR.this, OrganizerHomeActivity.class);
-                startActivity(defaultIntent);
-                finish();
-            }
-        });
-
-        // Set what happens when back button is pressed
-        OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
+        OnBackPressedCallback callback = new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-
+                leaveQrSetup();
             }
         };
-        OrganizerGenerateAndShareQR.this.getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
+        getOnBackPressedDispatcher().addCallback(this, callback);
+    }
+
+    private void setShareEnabled(boolean enabled) {
+        shareCheckInButton.setEnabled(enabled);
+        sharePromoteButton.setEnabled(enabled);
+        shareBothButton.setEnabled(enabled);
+    }
+
+    private void onSetupFailed(Exception error) {
+        if (error != null) {
+            Log.e("EventSetup", "Failed to publish event", error);
+        }
+        setupFailed = true;
+        cancelButton.setText("Discard");
+        cancelButton.setEnabled(true);
+        homeButton.setEnabled(true);
+        Toast.makeText(this,
+                "Event setup failed. Discard the draft to leave.",
+                Toast.LENGTH_LONG).show();
+    }
+
+    private void leaveQrSetup() {
+        if (discardingDraft) {
+            return;
+        }
+        if (setupCompleted) {
+            openOrganizerHome();
+        } else if (setupFailed) {
+            discardUnpublishedDraft();
+        } else {
+            Toast.makeText(this, "Finishing event setup", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void discardUnpublishedDraft() {
+        discardingDraft = true;
+        cancelButton.setEnabled(false);
+        homeButton.setEnabled(false);
+        eventRepository.deleteDraftEvent(eventId)
+                .addOnSuccessListener(unused -> openOrganizerHome())
+                .addOnFailureListener(error -> {
+                    Log.e("EventCleanup", "Failed to discard QR draft", error);
+                    Toast.makeText(this,
+                            "Couldn't discard event draft; please try again",
+                            Toast.LENGTH_LONG).show();
+                    discardingDraft = false;
+                    cancelButton.setEnabled(true);
+                    homeButton.setEnabled(true);
+                });
+    }
+
+    private void openOrganizerHome() {
+        Intent intent = new Intent(this, OrganizerHomeActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(intent);
+        finish();
     }
 
     /**

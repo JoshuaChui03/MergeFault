@@ -7,11 +7,17 @@ import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.fail;
 
+import android.app.Activity;
 import android.content.Intent;
+import android.os.SystemClock;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry;
+import androidx.test.runner.lifecycle.Stage;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -62,6 +68,10 @@ public class AttendeeNavigationTest {
                 activity.startActivity(intent);
             });
 
+            // startActivity() posts an Activity transition asynchronously. The
+            // next Espresso lookup can otherwise run against My Events before
+            // Event Details has actually become the foreground activity.
+            waitForActivityToResume(AttendeeViewEventDetailsActivity.class);
             onView(withId(R.id.EventDetailsLocationText)).check(matches(isDisplayed()));
             if (useSystemBack) {
                 pressBack();
@@ -69,12 +79,36 @@ public class AttendeeNavigationTest {
                 onView(withId(R.id.cancelButton)).perform(click());
             }
 
+            waitForActivityToResume(AttendeeSignedUpEventsActivity.class);
             onView(withId(R.id.myEventListView)).check(matches(isDisplayed()));
             scenario.onActivity(activity -> assertSame(originalList[0], activity));
         }
     }
 
-    private void verifyBackToHome(Class<?> destination, boolean useSystemBack) {
+    /** Wait for the expected Activity to resume before checking its UI. */
+    private void waitForActivityToResume(Class<? extends Activity> expectedActivity) {
+        long deadline = SystemClock.uptimeMillis() + 10_000L;
+        while (SystemClock.uptimeMillis() < deadline) {
+            final boolean[] activityResumed = {false};
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                for (Activity activity : ActivityLifecycleMonitorRegistry
+                        .getInstance().getActivitiesInStage(Stage.RESUMED)) {
+                    if (expectedActivity.isInstance(activity)) {
+                        activityResumed[0] = true;
+                        break;
+                    }
+                }
+            });
+            if (activityResumed[0]) {
+                return;
+            }
+            SystemClock.sleep(50);
+        }
+        fail(expectedActivity.getSimpleName() + " did not resume within 10 seconds");
+    }
+
+    private void verifyBackToHome(Class<? extends Activity> destination,
+                                  boolean useSystemBack) {
         try (ActivityScenario<AttendeeHomeActivity> scenario =
                      ActivityScenario.launch(AttendeeHomeActivity.class)) {
             final AttendeeHomeActivity[] originalHome = new AttendeeHomeActivity[1];
@@ -85,6 +119,7 @@ public class AttendeeNavigationTest {
                 activity.startActivity(new Intent(activity, destination));
             });
 
+            waitForActivityToResume(destination);
             onView(withId(R.id.myEventListView)).check(matches(isDisplayed()));
             if (useSystemBack) {
                 pressBack();
@@ -92,6 +127,7 @@ public class AttendeeNavigationTest {
                 onView(withId(R.id.cancelButton)).perform(click());
             }
 
+            waitForActivityToResume(AttendeeHomeActivity.class);
             onView(withId(R.id.attendeeHome)).check(matches(isDisplayed()));
             scenario.onActivity(activity -> assertSame(originalHome[0], activity));
         }

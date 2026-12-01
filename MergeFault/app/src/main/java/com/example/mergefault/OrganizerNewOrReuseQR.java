@@ -127,6 +127,8 @@ public class OrganizerNewOrReuseQR extends AppCompatActivity {
                             OrganizerHomeActivity.class
                     );
 
+            homeIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             startActivity(homeIntent);
             finish();
         });
@@ -156,16 +158,13 @@ public class OrganizerNewOrReuseQR extends AppCompatActivity {
     private void discardDraft(Runnable onComplete) {
         eventRepository
                 .deleteDraftEvent(eventId)
-                .addOnCompleteListener(task -> {
-                    if (!task.isSuccessful()) {
-                        Log.e(
-                                "EventCleanup",
-                                "Draft cleanup did not fully complete",
-                                task.getException()
-                        );
-                    }
-
-                    onComplete.run();
+                .addOnSuccessListener(unused -> onComplete.run())
+                .addOnFailureListener(error -> {
+                    Log.e("EventCleanup", "Failed to discard draft", error);
+                    Toast.makeText(this,
+                            "Couldn't discard event draft; please try again",
+                            Toast.LENGTH_LONG).show();
+                    setNavigationEnabled(true);
                 });
     }
 

@@ -34,7 +34,6 @@ public class OrganizerHomeActivity extends AppCompatActivity {
                 // Start OrganizerAddEventActivity to create a new event
                 Intent intent = new Intent(OrganizerHomeActivity.this, OrganizerAddEventActivity.class);
                 startActivity(intent);
-                finish();
             }
         });
 

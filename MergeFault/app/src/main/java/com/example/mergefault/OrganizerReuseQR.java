@@ -80,21 +80,22 @@ public class OrganizerReuseQR extends AppCompatActivity {
 
             eventRepository
                     .deleteDraftEvent(eventId)
-                    .addOnCompleteListener(task -> {
-                        if (!task.isSuccessful()) {
-                            Log.e(
-                                    "EventCleanup",
-                                    "Failed to delete draft event",
-                                    task.getException()
-                            );
-                        }
-
+                    .addOnSuccessListener(unused -> {
                         Intent homeIntent = new Intent(
                                 OrganizerReuseQR.this,
                                 OrganizerHomeActivity.class
                         );
+                        homeIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                         startActivity(homeIntent);
                         finish();
+                    })
+                    .addOnFailureListener(error -> {
+                        Log.e("EventCleanup", "Failed to delete draft event", error);
+                        Toast.makeText(this,
+                                "Couldn't discard event draft; please try again",
+                                Toast.LENGTH_LONG).show();
+                        setInteractionEnabled(true);
                     });
         });
 

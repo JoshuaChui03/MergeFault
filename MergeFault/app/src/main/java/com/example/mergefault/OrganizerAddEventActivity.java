@@ -84,6 +84,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity
 
     // Draft creation can finish while Android's notification prompt is open.
     // Only navigation to the QR screen waits for the permission response.
+    private boolean creationInProgress;
     private boolean notificationPermissionPending;
     private String eventReadyForQrSetup;
     private Uri posterReadyForQrSetup;
@@ -125,15 +126,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity
         eventRepository = new EventRepository();
         eventMediaRepository = new EventMediaRepository();
 
-        homeButton.setOnClickListener(v -> {
-            Intent intent = new Intent(
-                    OrganizerAddEventActivity.this,
-                    OrganizerHomeActivity.class
-            );
-
-            startActivity(intent);
-            finish();
-        });
+        homeButton.setOnClickListener(v -> leaveEventEditor());
 
         eventPosterImageView.setOnClickListener(v ->
                 pickMedia.launch(
@@ -254,30 +247,33 @@ public class OrganizerAddEventActivity extends AppCompatActivity
                 new OnBackPressedCallback(true) {
                     @Override
                     public void handleOnBackPressed() {
-                        Intent intent =
-                                new Intent(
-                                        OrganizerAddEventActivity.this,
-                                        OrganizerHomeActivity.class
-                                );
-
-                        startActivity(intent);
-                        finish();
+                        leaveEventEditor();
                     }
                 };
 
         getOnBackPressedDispatcher()
                 .addCallback(this, callback);
 
-        cancelButton.setOnClickListener(v -> {
-            Intent intent =
-                    new Intent(
-                            OrganizerAddEventActivity.this,
-                            OrganizerHomeActivity.class
-                    );
+        cancelButton.setOnClickListener(v -> leaveEventEditor());
+    }
 
-            startActivity(intent);
-            finish();
-        });
+    /**
+     * Back and the logo discard the unsaved form and reveal the existing home.
+     * Once draft creation starts, prevent abandoning the asynchronous save.
+     */
+    private void leaveEventEditor() {
+        if (creationInProgress) {
+            Toast.makeText(this, "Finishing event setup", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        finish();
+    }
+
+    private void setCreationInProgress(boolean inProgress) {
+        creationInProgress = inProgress;
+        createEventButton.setEnabled(!inProgress);
+        cancelButton.setEnabled(!inProgress);
+        homeButton.setEnabled(!inProgress);
     }
 
     /**
@@ -463,7 +459,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity
      * through EventMediaRepository.
      */
     public void addEvent(Event event) {
-        createEventButton.setEnabled(false);
+        setCreationInProgress(true);
 
         eventRepository
                 .createDraftEvent(event)
@@ -474,7 +470,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity
                     uploadEventPoster(event);
                 })
                 .addOnFailureListener(error -> {
-                    createEventButton.setEnabled(true);
+                    setCreationInProgress(false);
 
                     Log.e(
                             "Firestore",
@@ -515,19 +511,30 @@ public class OrganizerAddEventActivity extends AppCompatActivity
                     openQrSetupWhenReady();
                 })
                 .addOnFailureListener(error -> {
-                    createEventButton.setEnabled(true);
-
                     Log.e(
                             "EventMedia",
                             "Failed to upload or save event poster",
                             error
                     );
 
-                    Toast.makeText(
-                            OrganizerAddEventActivity.this,
-                            "Failed to save event poster",
-                            Toast.LENGTH_SHORT
-                    ).show();
+                    // The draft exists by this point. Clean it up before
+                    // letting the organizer try creating the event again.
+                    eventRepository.deleteDraftEvent(event.getEventID())
+                            .addOnCompleteListener(cleanup -> {
+                                if (!cleanup.isSuccessful()) {
+                                    Log.e("EventCleanup",
+                                            "Failed to discard incomplete draft",
+                                            cleanup.getException());
+                                }
+                                setCreationInProgress(false);
+                                Toast.makeText(
+                                        OrganizerAddEventActivity.this,
+                                        cleanup.isSuccessful()
+                                                ? "Failed to save event poster; please try again"
+                                                : "Failed to save poster and clean up draft",
+                                        Toast.LENGTH_LONG
+                                ).show();
+                            });
                 });
     }
 
