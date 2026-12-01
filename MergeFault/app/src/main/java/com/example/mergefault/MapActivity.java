@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory;
 import android.os.Bundle;
 import android.util.Log;
 
-import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -64,21 +63,7 @@ public class MapActivity extends AppCompatActivity implements OnMapReadyCallback
 
         loadCheckedInLocations();
 
-        OnBackPressedCallback onBackPressedCallback =
-                new OnBackPressedCallback(true) {
-                    @Override
-                    public void handleOnBackPressed() {
-                        Intent backIntent = new Intent(
-                                MapActivity.this,
-                                OrganizerEventOptions.class
-                        );
-                        backIntent.putExtra("EventId", eventId);
-                        startActivity(backIntent);
-                        finish();
-                    }
-                };
-
-        getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
+        // Android Back returns to the existing Event Options instance.
     }
 
     /**

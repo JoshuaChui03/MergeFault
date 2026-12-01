@@ -16,7 +16,6 @@ import android.widget.TextView;
 import android.widget.TimePicker;
 import android.widget.Toast;
 
-import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -155,6 +154,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity
                             OrganizerHomeActivity.class
                     );
 
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             startActivity(intent);
             finish();
         });
@@ -254,23 +254,8 @@ public class OrganizerEditEventActivity extends AppCompatActivity
                 prepareEventForSave()
         );
 
-        OnBackPressedCallback callback =
-                new OnBackPressedCallback(true) {
-                    @Override
-                    public void handleOnBackPressed() {
-                        switchActivities();
-                    }
-                };
-
-        getOnBackPressedDispatcher()
-                .addCallback(
-                        this,
-                        callback
-                );
-
-        cancelButton.setOnClickListener(v ->
-                switchActivities()
-        );
+        // Cancel and Android Back both discard the editor and reveal Event Options.
+        cancelButton.setOnClickListener(v -> finish());
     }
 
     /**
@@ -689,9 +674,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity
         }
 
         saveTask
-                .addOnSuccessListener(unused ->
-                        switchActivities()
-                )
+                .addOnSuccessListener(unused -> finish())
                 .addOnFailureListener(error -> {
                     editEventButton.setEnabled(true);
 
@@ -709,22 +692,4 @@ public class OrganizerEditEventActivity extends AppCompatActivity
                 });
     }
 
-    /**
-     * Returns to the event options screen.
-     */
-    public void switchActivities() {
-        Intent intent =
-                new Intent(
-                        OrganizerEditEventActivity.this,
-                        OrganizerEventOptions.class
-                );
-
-        intent.putExtra(
-                "EventId",
-                eventId
-        );
-
-        startActivity(intent);
-        finish();
-    }
 }

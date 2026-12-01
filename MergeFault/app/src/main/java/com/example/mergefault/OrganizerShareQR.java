@@ -22,7 +22,6 @@ import com.google.android.gms.tasks.Task;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
-import java.util.Objects;
 
 /**
  * Activity for sharing QR codes with organizers.
@@ -67,9 +66,7 @@ public class OrganizerShareQR extends AppCompatActivity {
         homeButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Intent intent = new Intent(OrganizerShareQR.this, OrganizerHomeActivity.class);
-                startActivity(intent);
-                finish();
+                openOrganizerHome();
             }
         });
 
@@ -110,40 +107,32 @@ public class OrganizerShareQR extends AppCompatActivity {
             }
         });
 
-        // Set click listener for the "Cancel" button
-        cancelButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (Objects.equals(parentActivity, "OrganizerEventOptions")) {
-                    Intent intent = new Intent(OrganizerShareQR.this, OrganizerEventOptions.class);
-                    intent.putExtra("EventId", eventId);
-                    startActivity(intent);
-                    finish();
-                } else {
-                    Intent intent = new Intent(OrganizerShareQR.this, OrganizerHomeActivity.class);
-                    startActivity(intent);
-                    finish();
-                }
-            }
-        });
+        // A Share QR opened from Event Options should return to that existing screen.
+        // A Share QR opened after QR reuse has no live Event Options beneath it.
+        cancelButton.setOnClickListener(v -> returnToParent());
 
-        // Set what happens when back button is pressed
-        OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
+        OnBackPressedCallback callback = new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (Objects.equals(parentActivity, "OrganizerEventOptions")) {
-                    Intent intent = new Intent(OrganizerShareQR.this, OrganizerEventOptions.class);
-                    intent.putExtra("EventId", eventId);
-                    startActivity(intent);
-                    finish();
-                } else {
-                    Intent intent = new Intent(OrganizerShareQR.this, OrganizerHomeActivity.class);
-                    startActivity(intent);
-                    finish();
-                }
+                returnToParent();
             }
         };
-        OrganizerShareQR.this.getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
+        getOnBackPressedDispatcher().addCallback(this, callback);
+    }
+
+    private void returnToParent() {
+        if ("OrganizerEventOptions".equals(parentActivity)) {
+            finish();
+        } else {
+            openOrganizerHome();
+        }
+    }
+
+    private void openOrganizerHome() {
+        Intent intent = new Intent(this, OrganizerHomeActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(intent);
+        finish();
     }
 
     /**

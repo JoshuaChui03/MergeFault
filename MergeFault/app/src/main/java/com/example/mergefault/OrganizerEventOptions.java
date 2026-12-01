@@ -8,7 +8,6 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.Toast;
 
-import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.mergefault.data.EventRepository;
@@ -33,29 +32,13 @@ public class OrganizerEventOptions extends AppCompatActivity {
     private ImageView eventPosterImageView;
     private EventRepository eventRepository;
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        setContentView(R.layout.organizer_event_options);
+    protected void onResume() {
+        super.onResume();
+        // Edit Event now returns to this same Activity, so refresh its contents.
+        refreshEventDetails();
+    }
 
-        // Get the necessary objects from the UI
-        eventPosterImageView = findViewById(R.id.eventPosterImageView);
-        attendeeListButton = findViewById(R.id.attendeeListButton);
-        eventDetailsButton = findViewById(R.id.eventDetailsButton);
-        sendNotificationsButton = findViewById(R.id.sendNotifButton);
-        cancelButton = findViewById(R.id.cancelButton);
-        mapButton = findViewById(R.id.checkinMapButton);
-        removeButton = findViewById(R.id.removeEventButton);
-        shareButton = findViewById(R.id.shareQR);
-        homeButton = findViewById(R.id.logoImageView);
-        ImageView notificationButton = findViewById(R.id.notifBellImageView);
-        NotificationBellHelper.bind(notificationButton);
-
-        // Receive eventId from the previous activity
-        Intent receiverIntent = getIntent();
-        eventId = receiverIntent.getStringExtra("EventId");
-
-        eventRepository = new EventRepository();
-
+    private void refreshEventDetails() {
         // The map needs event details, so keep it disabled until loading finishes.
         mapButton.setEnabled(false);
 
@@ -95,6 +78,32 @@ public class OrganizerEventOptions extends AppCompatActivity {
                     ).show();
                 });
 
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.organizer_event_options);
+
+        // Get the necessary objects from the UI
+        eventPosterImageView = findViewById(R.id.eventPosterImageView);
+        attendeeListButton = findViewById(R.id.attendeeListButton);
+        eventDetailsButton = findViewById(R.id.eventDetailsButton);
+        sendNotificationsButton = findViewById(R.id.sendNotifButton);
+        cancelButton = findViewById(R.id.cancelButton);
+        mapButton = findViewById(R.id.checkinMapButton);
+        removeButton = findViewById(R.id.removeEventButton);
+        shareButton = findViewById(R.id.shareQR);
+        homeButton = findViewById(R.id.logoImageView);
+        ImageView notificationButton = findViewById(R.id.notifBellImageView);
+        NotificationBellHelper.bind(notificationButton);
+
+        // Receive eventId from the previous activity
+        Intent receiverIntent = getIntent();
+        eventId = receiverIntent.getStringExtra("EventId");
+
+        eventRepository = new EventRepository();
+
         // Set click listener for the notification icon
         notificationButton.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -115,8 +124,8 @@ public class OrganizerEventOptions extends AppCompatActivity {
                 Intent intent = new Intent(OrganizerEventOptions.this, OrganizerAttendeeList.class);
                 // Pass the selected event to the next screen.
                 intent.putExtra("EventId", eventId);
+                // Leave Event Options underneath Attendee List in the back stack.
                 startActivity(intent);
-                finish();
             }
         });
 
@@ -129,7 +138,6 @@ public class OrganizerEventOptions extends AppCompatActivity {
                 // Pass the selected event to the next screen.
                 intent.putExtra("EventId", eventId);
                 startActivity(intent);
-                finish();
             }
         });
 
@@ -186,10 +194,12 @@ public class OrganizerEventOptions extends AppCompatActivity {
                                     Toast.LENGTH_SHORT
                             ).show();
 
+                            // Reveal the existing My Events screen after deletion.
                             Intent intent = new Intent(
                                     OrganizerEventOptions.this,
                                     OrganizerViewEventsActivity.class
                             );
+                            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                             startActivity(intent);
                             finish();
                         })
@@ -211,13 +221,11 @@ public class OrganizerEventOptions extends AppCompatActivity {
             }
         });
 
-        // Set click listener for the "Cancel" button
+        // Set click listener for the Back button
         cancelButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                // Start OrganizerViewEventsActivity to go back to previous activity
-                Intent intent = new Intent(OrganizerEventOptions.this, OrganizerViewEventsActivity.class);
-                startActivity(intent);
+                // Close Event Options and reveal the same My Events screen.
                 finish();
             }
         });
@@ -227,22 +235,13 @@ public class OrganizerEventOptions extends AppCompatActivity {
             @Override
             public void onClick(View v) {
                 Intent intent = new Intent(OrganizerEventOptions.this, OrganizerHomeActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(intent);
                 finish();
             }
         });
 
-        // Set what happens when back button is pressed
-        OnBackPressedCallback callback = new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                // Start OrganizerViewEventsActivity to go back to previous activity
-                Intent intent = new Intent(OrganizerEventOptions.this, OrganizerViewEventsActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        };
-        OrganizerEventOptions.this.getOnBackPressedDispatcher().addCallback(this, callback);
+        // Android Back uses the normal activity stack, just like the Back button.
     }
 
 }

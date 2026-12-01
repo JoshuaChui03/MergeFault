@@ -52,10 +52,9 @@ public class OrganizerHomeActivity extends AppCompatActivity {
         viewMyEvents.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                // Start OrganizerViewEvents activity to view existing events
+                // Keep organizer home in the back stack when browsing events.
                 Intent intent = new Intent(OrganizerHomeActivity.this, OrganizerViewEventsActivity.class);
                 startActivity(intent);
-                finish();
             }
         });
     }

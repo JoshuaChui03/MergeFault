@@ -1,6 +1,5 @@
 package com.example.mergefault;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -28,10 +27,7 @@ public class OrganizerEventNotification extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.organizer_event_notification);
 
-        Intent receiverIntent = getIntent();
-
-        String eventId =
-                receiverIntent.getStringExtra("EventId");
+        String eventId = getIntent().getStringExtra("EventId");
 
         eventRepository = new EventRepository();
 
@@ -65,22 +61,9 @@ public class OrganizerEventNotification extends AppCompatActivity {
                     );
                 });
 
+        // Event Options remains beneath this screen in the back stack.
         findViewById(R.id.cancelButton)
-                .setOnClickListener(v -> {
-                    Intent intent =
-                            new Intent(
-                                    OrganizerEventNotification.this,
-                                    OrganizerEventOptions.class
-                            );
-
-                    intent.putExtra(
-                            "EventId",
-                            eventId
-                    );
-
-                    startActivity(intent);
-                    finish();
-                });
+                .setOnClickListener(v -> finish());
     }
 
     /**

@@ -9,7 +9,6 @@ import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 
-import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -94,32 +93,20 @@ public class OrganizerAttendeeList extends AppCompatActivity{
         homeButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                // Start OrganizerAttendeeList to go see the event's attendee list
+                // Skip intermediate screens and reuse the existing organizer home.
                 Intent intent = new Intent(OrganizerAttendeeList.this, OrganizerHomeActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(intent);
                 finish();
             }
         });
 
-        // Set what happens when back button is pressed
-        OnBackPressedCallback callback = new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                Intent intent = new Intent(OrganizerAttendeeList.this, OrganizerEventOptions.class);
-                intent.putExtra("EventId", eventId);
-                startActivity(intent);
-                finish();
-            }
-        };
-        OrganizerAttendeeList.this.getOnBackPressedDispatcher().addCallback(this, callback);
+        // Android Back already finishes this activity and reveals Event Options.
 
-        // Set click listener for the "Cancel" button
+        // Set click listener for the Back button
         cancelButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                Intent intent = new Intent(OrganizerAttendeeList.this, OrganizerEventOptions.class);
-                intent.putExtra("EventId", eventId);
-                startActivity(intent);
                 finish();
             }
         });

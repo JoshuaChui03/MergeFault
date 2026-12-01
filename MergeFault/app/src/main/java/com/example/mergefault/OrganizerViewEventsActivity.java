@@ -9,8 +9,6 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.ListView;
 
-import androidx.activity.OnBackPressedCallback;
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -94,8 +92,9 @@ public class OrganizerViewEventsActivity extends AppCompatActivity {
         homeButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                // Start OrganizerHomeActivity to go back to to organizer home
+                // Return to the existing home rather than creating another copy.
                 Intent intent = new Intent(OrganizerViewEventsActivity.this, OrganizerHomeActivity.class);
+                intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 startActivity(intent);
                 finish();
             }
@@ -111,32 +110,17 @@ public class OrganizerViewEventsActivity extends AppCompatActivity {
                 // Pass the selected event to the next screen.
                 intent.putExtra("EventId", selectedEvent.getEventID());
                 startActivity(intent);
-                finish();
             }
         });
 
-        // Set click listener for the cancel button
+        // Back returns to the existing Organizer Home activity.
         cancelButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                // Start OrganizerHomeActivity to go back to to organizer home
-                Intent intent = new Intent(OrganizerViewEventsActivity.this, OrganizerHomeActivity.class);
-                startActivity(intent);
                 finish();
             }
         });
-
-        // Set what happens when back button is pressed
-        OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                // Start OrganizerHomeActivity to go back to to organizer home
-                Intent intent = new Intent(OrganizerViewEventsActivity.this, OrganizerHomeActivity.class);
-                startActivity(intent);
-                finish();
-            }
-        };
-        OrganizerViewEventsActivity.this.getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
+        // Android Back also finishes this activity, revealing the existing home.
     }
 
     @Override
