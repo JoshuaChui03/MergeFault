@@ -39,7 +39,8 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
     private EditText editTextName;
     private EditText editTextEmail;
     private EditText editTextPhoneNumber;
-    private Button cancelButton;
+    private Button saveButton;
+    private Button backButton;
     private ImageView homeButton;
     private ImageButton deleteImageButton;
     private SwitchCompat geoLocSwitch;
@@ -54,6 +55,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
     private boolean loadingProfile = true;
     private boolean profileExists;
     private boolean notificationRequestPending;
+    private boolean imageDeletionPending;
     private String attendeeId;
     private ImageView notificationButton;
     private static final int LOCATION_PERMISSION_REQUEST_CODE = 1001;
@@ -67,7 +69,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                             NotificationPermissionHelper.showSettingsDialog(this);
                         }
                         // Do not allow a profile save until permission is resolved.
-                        cancelButton.setEnabled(!loadingProfile);
+                        saveButton.setEnabled(!loadingProfile);
                     });
 
     @Override
@@ -81,7 +83,8 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         editTextName = findViewById(R.id.editAttendeeName);
         editTextEmail = findViewById(R.id.editEmailText);
         editTextPhoneNumber = findViewById(R.id.editPhoneNumber);
-        cancelButton = findViewById(R.id.cancelButton);
+        saveButton = findViewById(R.id.saveButton);
+        backButton = findViewById(R.id.backButton);
         deleteImageButton = findViewById(R.id.deleteImageButton);
         homeButton = findViewById(R.id.imageView2);
         geoLocSwitch = findViewById(R.id.geolocationTrackSwitch);
@@ -112,22 +115,16 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
             }
         });
 
-        // Set what happens when the back button is pressed
-        OnBackPressedCallback onBackPressedCallback = new OnBackPressedCallback(true) {
+        // Back discards form edits; only Save writes them to Firestore.
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                saveIfReady();
-            }
-        };
-        AttendeeEditProfileActivity.this.getOnBackPressedDispatcher().addCallback(this, onBackPressedCallback);
-
-        // Set click listener for the "Cancel" button
-        cancelButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                saveIfReady();
+                discardAndReturn();
             }
         });
+
+        backButton.setOnClickListener(view -> discardAndReturn());
+        saveButton.setOnClickListener(view -> saveIfReady());
 
         // Set click listener for the "Edit Profile Picture" button
         textEditImage.setOnClickListener(new View.OnClickListener() {
@@ -161,40 +158,14 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         });
     }
 
-    /**
-     * This method deletes the attendees profile picture
-     */
+    /** Stage removal of the profile picture until the user explicitly saves. */
     private void deleteProfilePicture() {
-        if (attendeeId == null) {
-            resetProfilePicture();
-            return;
-        }
-
-        attendeeRepository
-                .deleteProfileImage(attendeeId)
-                .addOnSuccessListener(unused -> resetProfilePicture())
-                .addOnFailureListener(error -> {
-                    Log.e(
-                            "ProfileImage",
-                            "Failed to delete profile image",
-                            error
-                    );
-                    Toast.makeText(
-                            this,
-                            "Could not delete profile picture",
-                            Toast.LENGTH_SHORT
-                    ).show();
-                });
-    }
-
-    private void resetProfilePicture() {
+        // Defer Storage deletion until Save; Back must leave the original image intact.
+        imageDeletionPending = profileExists;
         imageViewProfile.setImageResource(R.drawable.pfp);
         imageUri = null;
-        Toast.makeText(
-                this,
-                "Profile picture deleted",
-                Toast.LENGTH_SHORT
-        ).show();
+        Toast.makeText(this, "Picture will be removed when you save",
+                Toast.LENGTH_SHORT).show();
     }
 
     /**
@@ -217,7 +188,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
     private void requestNotificationPermission() {
         if (NotificationPermissionHelper.needsPermissionRequest(this)) {
             notificationRequestPending = true;
-            cancelButton.setEnabled(false);
+            saveButton.setEnabled(false);
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
         } else if (!NotificationPermissionHelper.canDisplayNotifications(this)) {
             disablePushWhenSystemNotificationsAreOff();
@@ -279,6 +250,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                 // Callback is invoked after the user selects a media item or closes the
                 // photo picker.
                 if (uri != null) {
+                    imageDeletionPending = false;
                     imageUri = uri;
                     imageViewProfile.setImageURI(imageUri);
                 }
@@ -320,6 +292,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                     editTextName.setText(name == null ? "" : name);
                     editTextEmail.setText(email == null ? "" : email);
                     editTextPhoneNumber.setText(phonenumber == null ? "" : phonenumber);
+                    imageDeletionPending = false;
                     if (imageUrl != null && !imageUrl.isEmpty()) {
                         imageUri = Uri.parse(imageUrl);
                         Picasso.get().load(imageUrl).into(imageViewProfile);
@@ -352,7 +325,12 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         deleteImageButton.setEnabled(!loading);
         geoLocSwitch.setEnabled(!loading);
         notifSwitch.setEnabled(!loading);
-        cancelButton.setEnabled(!loading && !notificationRequestPending);
+        saveButton.setEnabled(!loading && !notificationRequestPending);
+    }
+
+    private void discardAndReturn() {
+        setResult(RESULT_CANCELED);
+        finish();
     }
 
     private void saveIfReady() {
@@ -369,8 +347,6 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                 editTextEmail.getText().toString().trim().isEmpty()) {
             Toast.makeText(this, "Please enter all required information. Profile not saved.",
                     Toast.LENGTH_SHORT).show();
-            setResult(RESULT_CANCELED);
-            finish();
             return;
         }
         saveProfile();
@@ -522,6 +498,22 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
 
     /** Complete the save only after Firestore has persisted the profile. */
     private void finishAfterSave() {
+        if (imageDeletionPending) {
+            attendeeRepository.deleteProfileImage(attendeeId)
+                    .addOnSuccessListener(unused -> completeProfileSave())
+                    .addOnFailureListener(error -> {
+                        Log.e("ProfileImage", "Could not remove old profile image", error);
+                        Toast.makeText(this, "Profile saved, but old image cleanup failed",
+                                Toast.LENGTH_LONG).show();
+                        setResult(RESULT_OK);
+                        finish();
+                    });
+            return;
+        }
+        completeProfileSave();
+    }
+
+    private void completeProfileSave() {
         Toast.makeText(this, "Profile saved successfully", Toast.LENGTH_SHORT).show();
         setResult(RESULT_OK);
         finish();

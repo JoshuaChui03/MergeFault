@@ -75,7 +75,7 @@ public class AttendeeTest {
         onView(withId(R.id.editPhoneNumber)).perform(click()).perform(ViewActions.typeText(phoneNumber));
         closeSoftKeyboard();
 
-        onView(withId(R.id.cancelButton)).perform(click());
+        onView(withId(R.id.saveButton)).perform(click());
 
         db = FirebaseFirestore.getInstance();
         CollectionReference attendeesRef = db.collection("attendees");
@@ -180,7 +180,7 @@ public class AttendeeTest {
         );
         closeSoftKeyboard();
 
-        onView(withId(R.id.cancelButton)).perform(click());
+        onView(withId(R.id.saveButton)).perform(click());
 
         db = FirebaseFirestore.getInstance();
         CollectionReference attendeesRef = db.collection("attendees");
@@ -494,6 +494,71 @@ public class AttendeeTest {
     private static final String TEST_EVENT_ID =
             "attendee-signup-test-event";
 
+
+    @Test
+    public void backButtonDiscardsProfileEdits() throws Exception {
+        Map<String, Object> original = new HashMap<>();
+        original.put("AttendeeName", "Original Name");
+        original.put("AttendeeEmail", "original@example.com");
+        original.put("AttendeePhoneNumber", "5551110000");
+        original.put("AttendeeProfile", "https://example.com/original.png");
+        original.put("geoLocChecked", false);
+        original.put("notifChecked", false);
+        FirebaseFirestore firestore = FirebaseFirestore.getInstance();
+        Tasks.await(firestore.collection("attendees")
+                        .document(testAttendeeId).set(original),
+                5, TimeUnit.SECONDS);
+
+        onView(withId(R.id.profileImageView)).perform(click());
+        waitForProfileEditable();
+        onView(withId(R.id.editAttendeeName))
+                .perform(ViewActions.replaceText("Changed Name"));
+        closeSoftKeyboard();
+        onView(withId(R.id.editPhoneNumber))
+                .perform(ViewActions.replaceText("5552220000"));
+        closeSoftKeyboard();
+        // Image removal must not be committed until Save is pressed.
+        onView(withId(R.id.deleteImageButton)).perform(click());
+        onView(withId(R.id.backButton)).perform(click());
+
+        DocumentSnapshot stored = Tasks.await(firestore.collection("attendees")
+                        .document(testAttendeeId).get(), 5, TimeUnit.SECONDS);
+        org.junit.Assert.assertEquals("Original Name", stored.getString("AttendeeName"));
+        org.junit.Assert.assertEquals("5551110000", stored.getString("AttendeePhoneNumber"));
+        org.junit.Assert.assertEquals("https://example.com/original.png",
+                stored.getString("AttendeeProfile"));
+
+        onView(withId(R.id.profileImageView)).perform(click());
+        waitForProfileEditable();
+        onView(withId(R.id.editAttendeeName))
+                .check(matches(withText("Original Name")));
+    }
+
+    @Test
+    public void androidBackDiscardsProfileEdits() throws Exception {
+        Map<String, Object> original = new HashMap<>();
+        original.put("AttendeeName", "Original Name");
+        original.put("AttendeeEmail", "original@example.com");
+        original.put("AttendeeProfile", "https://example.com/original.png");
+        original.put("geoLocChecked", false);
+        original.put("notifChecked", false);
+        FirebaseFirestore firestore = FirebaseFirestore.getInstance();
+        Tasks.await(firestore.collection("attendees")
+                        .document(testAttendeeId).set(original),
+                5, TimeUnit.SECONDS);
+
+        onView(withId(R.id.profileImageView)).perform(click());
+        waitForProfileEditable();
+        onView(withId(R.id.editAttendeeName))
+                .perform(ViewActions.replaceText("Unsaved Name"));
+        closeSoftKeyboard();
+        androidx.test.espresso.Espresso.pressBack();
+
+        DocumentSnapshot stored = Tasks.await(firestore.collection("attendees")
+                        .document(testAttendeeId).get(), 5, TimeUnit.SECONDS);
+        org.junit.Assert.assertEquals("Original Name", stored.getString("AttendeeName"));
+    }
+
     @Test
     public void profileLoadsFieldsFromFirestore() throws Exception {
         Map<String, Object> existing = new HashMap<>();
@@ -522,7 +587,7 @@ public class AttendeeTest {
         onView(withId(R.id.editPhoneNumber)).perform(
                 ViewActions.replaceText("5559990000"));
         closeSoftKeyboard();
-        onView(withId(R.id.cancelButton)).perform(click());
+        onView(withId(R.id.saveButton)).perform(click());
         waitForProfile("Server Profile", "server@example.com",
                 "https://example.com/profile.png", "5559990000");
     }
@@ -556,7 +621,7 @@ public class AttendeeTest {
                 .check(matches(ViewMatchers.isNotChecked()));
         onView(withId(R.id.geolocationTrackSwitch))
                 .check(matches(ViewMatchers.isNotChecked()));
-        onView(withId(R.id.cancelButton)).perform(click());
+        onView(withId(R.id.saveButton)).perform(click());
 
         // Saving a disabled app preference must not require Android permission.
         waitForProfile("Notifications Test", "notificationstest@example.com",
@@ -596,7 +661,7 @@ public class AttendeeTest {
         onView(withId(R.id.notifSwitch))
                 .check(matches(ViewMatchers.isNotChecked()))
                 .perform(click());
-        onView(withId(R.id.cancelButton)).perform(click());
+        onView(withId(R.id.saveButton)).perform(click());
 
         long deadline = System.currentTimeMillis() + TimeUnit.SECONDS.toMillis(10);
         while (System.currentTimeMillis() < deadline) {
