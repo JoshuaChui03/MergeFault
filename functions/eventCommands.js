@@ -295,24 +295,38 @@ exports.updateEvent = onCall(async (request) => {
     editableData.EventPoster = eventPosterUrl.trim();
   }
 
-  const eventRef = getFirestore().collection("events").doc(eventId);
-  const eventSnapshot = await eventRef.get();
+  const db = getFirestore();
+  const eventRef = db.collection("events").doc(eventId);
+  await db.runTransaction(async (transaction) => {
+    const eventSnapshot = await transaction.get(eventRef);
+    if (!eventSnapshot.exists) {
+      throw new HttpsError("not-found", "Event does not exist.");
+    }
 
-  if (!eventSnapshot.exists) {
-    throw new HttpsError("not-found", "Event does not exist.");
-  }
+    const eventData = eventSnapshot.data();
+    requireOwner(eventData, uid, "event");
 
-  const eventData = eventSnapshot.data();
-  requireOwner(eventData, uid, "event");
+    if (eventData.Status !== "draft" && eventData.Status !== "published") {
+      throw new HttpsError(
+          "failed-precondition",
+          "This event cannot currently be edited.",
+      );
+    }
 
-  if (eventData.Status !== "draft" && eventData.Status !== "published") {
-    throw new HttpsError(
-        "failed-precondition",
-        "This event cannot currently be edited.",
-    );
-  }
+    // Do not allow reducing capacity below the current enrollment.
+    // Read before writing, in the same transaction as the event update.
+    if (editableData.AttendeeLimit !== null) {
+      const members = await transaction.get(eventRef.collection("attendees"));
+      if (members.size > editableData.AttendeeLimit) {
+        throw new HttpsError(
+            "failed-precondition",
+            "The attendee limit cannot be below current registration count.",
+        );
+      }
+    }
 
-  await eventRef.update(editableData);
+    transaction.update(eventRef, editableData);
+  });
 
   logger.info("Event updated", {
     eventId,
@@ -795,6 +809,16 @@ exports.signUpForEvent = onCall(async (request) => {
       return {signedUp: false};
     }
 
+    // Read the actual members rather than trusting an old cached count.
+    // This works with events created before capacity enforcement was added.
+    const limit = eventData.AttendeeLimit;
+    if (Number.isInteger(limit) && limit > 0) {
+      const members = await transaction.get(eventRef.collection("attendees"));
+      if (members.size >= limit) {
+        throw new HttpsError("resource-exhausted", "This event is full.");
+      }
+    }
+
     transaction.set(membershipRef, {
       AttendeeName: attendeeData.AttendeeName || null,
       AttendeeProfile: attendeeData.AttendeeProfile || null,
@@ -805,6 +829,12 @@ exports.signUpForEvent = onCall(async (request) => {
 
     transaction.update(attendeeRef, {
       signedInEvents: FieldValue.arrayUnion(eventId),
+    });
+
+    // All successful sign-ups write this same event document. That
+    // serializes competing transactions for the last available place.
+    transaction.update(eventRef, {
+      MembershipRevision: FieldValue.increment(1),
     });
 
     return {signedUp: true};
@@ -829,19 +859,43 @@ exports.withdrawFromEvent = onCall(async (request) => {
   const attendeeId = uid; // Attendee identity is supplied by Firebase Auth.
 
   const db = getFirestore();
-  const membershipRef = db
-      .collection("events")
-      .doc(eventId)
-      .collection("attendees")
-      .doc(attendeeId);
+  const eventRef = db.collection("events").doc(eventId);
+  const membershipRef = eventRef.collection("attendees").doc(attendeeId);
+  const attendeeRef = db.collection("attendees").doc(attendeeId);
 
-  const membershipSnapshot = await membershipRef.get();
+  const withdrawn = await db.runTransaction(async (transaction) => {
+    const [eventSnapshot, membershipSnapshot, attendeeSnapshot] =
+      await Promise.all([
+        transaction.get(eventRef),
+        transaction.get(membershipRef),
+        transaction.get(attendeeRef),
+      ]);
 
-  if (!membershipSnapshot.exists) {
-    return {withdrawn: false};
-  }
+    if (!membershipSnapshot.exists) {
+      // Also clean up stale signedInEvents values from older withdrawals.
+      if (attendeeSnapshot.exists) {
+        transaction.update(attendeeRef, {
+          signedInEvents: FieldValue.arrayRemove(eventId),
+        });
+      }
+      return false;
+    }
 
-  await membershipRef.delete();
+    transaction.delete(membershipRef);
+    if (attendeeSnapshot.exists) {
+      transaction.update(attendeeRef, {
+        signedInEvents: FieldValue.arrayRemove(eventId),
+      });
+    }
+    // Match sign-up's event write so joins and withdrawals are serialized.
+    // An event might already have been removed during cleanup.
+    if (eventSnapshot.exists) {
+      transaction.update(eventRef, {
+        MembershipRevision: FieldValue.increment(1),
+      });
+    }
+    return true;
+  });
 
   logger.info("Attendee withdrawal command completed", {
     eventId,
@@ -849,7 +903,7 @@ exports.withdrawFromEvent = onCall(async (request) => {
     uid,
   });
 
-  return {withdrawn: true};
+  return {withdrawn};
 });
 
 /**

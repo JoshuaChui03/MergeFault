@@ -1,14 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:orientation="horizontal"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center_horizontal"
+    android:paddingStart="24dp"
+    android:paddingEnd="24dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp">
 
-    <EditText
-        android:id="@+id/editNumberText"
-        android:layout_width="match_parent"
+    <NumberPicker
+        android:id="@+id/attendeeLimitNumberPicker"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content" />
+
+    <CheckBox
+        android:id="@+id/attendeeLimitUnlimitedCheckBox"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:inputType="number">
-    </EditText>
+        android:layout_marginTop="8dp"
+        android:text="@string/attendee_limit_unlimited" />
 
 </LinearLayout>

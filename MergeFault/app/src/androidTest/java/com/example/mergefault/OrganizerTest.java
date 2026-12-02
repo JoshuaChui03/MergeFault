@@ -89,9 +89,11 @@ public class OrganizerTest {
         // onView(withId(R.id.timeSetButton)).perform(click());
         onView(withText("OK")).perform(click());
         onView(withId(R.id.attendeeLimitSetButton)).perform(click());
-        onView(withId(R.id.editNumberText))
-                .perform(typeText("20"));
-        closeSoftKeyboard();
+        // The attendee limit now uses a NumberPicker, not an EditText.
+        onView(withId(R.id.attendeeLimitNumberPicker))
+                .check(matches(isDisplayed()));
+        // Unlimited is checked by default; turn it off to select the finite limit.
+        onView(withId(R.id.attendeeLimitUnlimitedCheckBox)).perform(click());
         onView(withText("Add")).perform(click());
 
         onView(withId(R.id.descriptionSetButton)).perform(click());

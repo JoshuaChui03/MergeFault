@@ -167,12 +167,15 @@ public class OrganizerAddEventActivity extends AppCompatActivity
             );
         });
 
-        editLimitButton.setOnClickListener(v ->
-                new AddLimitFragment().show(
-                        getSupportFragmentManager(),
-                        "Add Limit"
-                )
-        );
+        editLimitButton.setOnClickListener(v -> {
+            Bundle args = new Bundle();
+            if (attendeeLimit != null) {
+                args.putInt("attendeeLimit", attendeeLimit);
+            }
+            AddLimitFragment fragment = new AddLimitFragment();
+            fragment.setArguments(args);
+            fragment.show(getSupportFragmentManager(), "Add Limit");
+        });
 
         descriptionButton.setOnClickListener(v ->
                 new AddDescriptionFragment().show(
@@ -435,9 +438,11 @@ public class OrganizerAddEventActivity extends AppCompatActivity
     public void addLimit(Integer limit) {
         attendeeLimit = limit;
 
-        limitText.setText(
-                getString(R.string.event_field_limit, limit)
-        );
+        if (limit == null) {
+            limitText.setText(R.string.ui_attendee_limit_none);
+        } else {
+            limitText.setText(getString(R.string.event_field_limit, limit));
+        }
     }
 
     /**

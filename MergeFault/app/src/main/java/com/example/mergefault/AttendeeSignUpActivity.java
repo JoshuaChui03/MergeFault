@@ -15,6 +15,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.example.mergefault.data.AttendeeRepository;
 import com.example.mergefault.data.AuthRepository;
 import com.example.mergefault.data.EventRepository;
+import com.google.firebase.functions.FirebaseFunctionsException;
 import com.squareup.picasso.Picasso;
 
 import java.util.Date;
@@ -224,10 +225,29 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
 
                     Toast.makeText(
                             getApplicationContext(),
-                            R.string.signup_failed,
+                            isEventFullError(error)
+                                    ? R.string.signup_event_full
+                                    : R.string.signup_failed,
                             Toast.LENGTH_SHORT
                     ).show();
                 });
+    }
+
+    /**
+     * Finds the callable error even when Tasks wraps its original cause.
+     */
+    private static boolean isEventFullError(Exception error) {
+        Throwable cause = error;
+        while (cause != null) {
+            if (cause instanceof FirebaseFunctionsException) {
+                FirebaseFunctionsException functionsError =
+                        (FirebaseFunctionsException) cause;
+                return functionsError.getCode()
+                        == FirebaseFunctionsException.Code.RESOURCE_EXHAUSTED;
+            }
+            cause = cause.getCause();
+        }
+        return false;
     }
 
     /**

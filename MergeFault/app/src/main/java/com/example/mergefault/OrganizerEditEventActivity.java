@@ -27,6 +27,7 @@ import androidx.fragment.app.DialogFragment;
 import com.example.mergefault.data.EventMediaRepository;
 import com.example.mergefault.data.EventRepository;
 import com.google.android.gms.tasks.Task;
+import com.google.firebase.functions.FirebaseFunctionsException;
 import com.google.android.libraries.places.api.model.Place;
 import com.google.android.libraries.places.widget.Autocomplete;
 import com.google.android.libraries.places.widget.model.AutocompleteActivityMode;
@@ -214,10 +215,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity
             Bundle bundle = new Bundle();
 
             if (attendeeLimit != null) {
-                bundle.putString(
-                        "attendeeLimit",
-                        attendeeLimit.toString()
-                );
+                bundle.putInt("attendeeLimit", attendeeLimit);
             }
 
             EditLimitFragment fragment =
@@ -676,10 +674,30 @@ public class OrganizerEditEventActivity extends AppCompatActivity
 
                     Toast.makeText(
                             OrganizerEditEventActivity.this,
-                            R.string.event_update_failed,
+                            isLimitBelowEnrollmentError(error)
+                                    ? R.string.event_limit_below_enrollment
+                                    : R.string.event_update_failed,
                             Toast.LENGTH_SHORT
                     ).show();
                 });
+    }
+
+    /** Check for the capacity-edit rejection even through wrapped Task errors. */
+    private static boolean isLimitBelowEnrollmentError(Exception error) {
+        Throwable cause = error;
+        while (cause != null) {
+            if (cause instanceof FirebaseFunctionsException) {
+                FirebaseFunctionsException functionsError =
+                        (FirebaseFunctionsException) cause;
+                return functionsError.getCode()
+                        == FirebaseFunctionsException.Code.FAILED_PRECONDITION
+                        && functionsError.getMessage() != null
+                        && functionsError.getMessage().contains(
+                                "attendee limit cannot be below");
+            }
+            cause = cause.getCause();
+        }
+        return false;
     }
 
 }

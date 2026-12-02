@@ -19,6 +19,7 @@
     <string name="action_send">Send</string>
     <string name="admin_title">Admin</string>
     <string name="attendee_limit">Attendee Limit</string>
+    <string name="attendee_limit_unlimited">Unlimited attendees</string>
     <string name="attendee_list">Attendee List</string>
     <string name="attendee_title">Attendee</string>
     <string name="attendees_title">Attendees</string>
@@ -184,6 +185,8 @@
     <string name="ui_unable_to_determine_current_location">Unable to determine current location</string>
     <string name="ui_unable_to_sign_in">Unable to sign in</string>
     <string name="signup_failed">Unable to sign up for event</string>
+    <string name="signup_event_full">This event is full. Please try another event or wait for a place to open up.</string>
+    <string name="event_limit_below_enrollment">The attendee limit cannot be lower than the number already registered.</string>
     <string name="ui_unable_to_update_notification_setting">Unable to update notification setting</string>
     <string name="withdraw_failed">Unable to withdraw from event</string>
     <string name="ui_unlock">Unlock</string>
