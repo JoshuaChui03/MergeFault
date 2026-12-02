@@ -23,3 +23,9 @@ secrets.properties
 
 firebase-debug.log
 firestore-debug.log
+
+# Firebase security rule test dependencies
+/security-tests/node_modules/
+
+# Generated Javadoc output (not maintained in this portfolio)
+/doc/javadocs/
