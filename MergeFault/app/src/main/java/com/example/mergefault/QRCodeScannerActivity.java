@@ -41,20 +41,15 @@ public class QRCodeScannerActivity extends AppCompatActivity {
                     new ScanContract(),
                     result -> {
                         String contents = result.getContents();
+                        // Back/cancel in the camera returns to the QR choice screen,
+                        // not all the way to Attendee Home.
                         if (contents == null) {
-                            Toast.makeText(this, R.string.qr_scan_cancelled, Toast.LENGTH_LONG)
-                                    .show();
-                            setResult(RESULT_CANCELED);
-                            finish();
                             return;
                         }
 
-                        // Preserve the existing camera behavior: close the scanner
-                        // after a successful or invalid camera scan.
-                        if (!returnQrResult(contents)) {
-                            setResult(RESULT_CANCELED);
-                            finish();
-                        }
+                        // Successful scans return to the caller; invalid codes
+                        // leave the choice screen open, like invalid gallery images.
+                        returnQrResult(contents);
                     }
             );
 
@@ -98,10 +93,14 @@ public class QRCodeScannerActivity extends AppCompatActivity {
 
         cameraButton.setOnClickListener(view -> startCameraScan());
         galleryButton.setOnClickListener(view -> imagePickerLauncher.launch("image/*"));
-        findViewById(R.id.qrScanCancelButton).setOnClickListener(view -> {
+        // Both navigation controls return to the existing Attendee Home
+        // rather than launching another copy of it.
+        View.OnClickListener returnToHome = view -> {
             setResult(RESULT_CANCELED);
             finish();
-        });
+        };
+        findViewById(R.id.qrScanLogo).setOnClickListener(returnToHome);
+        findViewById(R.id.qrScanCancelButton).setOnClickListener(returnToHome);
     }
 
     private void startCameraScan() {
