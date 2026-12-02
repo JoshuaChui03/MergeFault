@@ -1,4 +1,15 @@
 <resources>
     <string name="app_name">Lotus Events</string>
     <string name="please_continue_as_one_of_the_following">Please continue as one of the following</string>
+    <string name="qr_scan_title">Scan QR Code</string>
+    <string name="qr_scan_description">Scan with your camera or choose a QR image received through Quick Share.</string>
+    <string name="qr_scan_camera_button">Scan with Camera</string>
+    <string name="qr_scan_gallery_button">Scan from Gallery</string>
+    <string name="qr_scan_cancel_button">Back</string>
+    <string name="qr_scan_camera_prompt">Scan a QR code</string>
+    <string name="qr_scan_cancelled">Scan cancelled</string>
+    <string name="qr_camera_permission_required">Camera permission is required for camera scanning</string>
+    <string name="qr_image_open_failed">Could not open the selected image</string>
+    <string name="qr_image_no_code">No QR code found in the selected image</string>
+    <string name="qr_invalid_code">Invalid MergeFault QR code</string>
 </resources>
