@@ -33,6 +33,7 @@ public class OrganizerReuseQR extends AppCompatActivity {
     private ListView prevQRListView;
     private Button cancelButton;
     private ImageView homeButton;
+    private boolean operationInProgress;
 
     private final ArrayList<String> reusableEventIds = new ArrayList<>();
 
@@ -76,6 +77,10 @@ public class OrganizerReuseQR extends AppCompatActivity {
         );
 
         homeButton.setOnClickListener(v -> {
+            if (operationInProgress) {
+                return;
+            }
+            operationInProgress = true;
             setInteractionEnabled(false);
 
             eventRepository
@@ -95,6 +100,7 @@ public class OrganizerReuseQR extends AppCompatActivity {
                         Toast.makeText(this,
                                 "Couldn't discard event draft; please try again",
                                 Toast.LENGTH_LONG).show();
+                        operationInProgress = false;
                         setInteractionEnabled(true);
                     });
         });
@@ -153,6 +159,10 @@ public class OrganizerReuseQR extends AppCompatActivity {
      * to publish the reused event and remove the temporary source draft.
      */
     private void reuseQrCode(String reusedEventId) {
+        if (operationInProgress) {
+            return;
+        }
+        operationInProgress = true;
         setInteractionEnabled(false);
 
         eventRepository
@@ -218,6 +228,7 @@ public class OrganizerReuseQR extends AppCompatActivity {
                                             Toast.LENGTH_SHORT
                                     ).show();
 
+                                    operationInProgress = false;
                                     setInteractionEnabled(true);
                                     loadReusableQrCodes();
                                 })
@@ -229,6 +240,10 @@ public class OrganizerReuseQR extends AppCompatActivity {
      * organizer context needed if the organizer chooses reuse again.
      */
     private void openQrChoiceScreen() {
+        // An in-flight reservation/publication must not be abandoned by Back.
+        if (operationInProgress) {
+            return;
+        }
         Intent intent = new Intent(
                 OrganizerReuseQR.this,
                 OrganizerNewOrReuseQR.class

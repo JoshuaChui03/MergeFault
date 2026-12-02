@@ -6,6 +6,7 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertSame;
 
 import android.content.Intent;
@@ -99,7 +100,25 @@ public class OrganizerNavigationTest {
 
         try (ActivityScenario<OrganizerShareQR> ignored =
                      ActivityScenario.launch(intent)) {
-            onView(withId(R.id.cancelButton)).perform(click());
+            onView(withId(R.id.cancelButton))
+                    .check(matches(withText("Done")))
+                    .perform(click());
+            onView(withId(R.id.organizerHome))
+                    .check(matches(isDisplayed()));
+        }
+    }
+
+    @Test
+    public void shareQrAfterReuseSystemBackReturnsToOrganizerHome() {
+        Intent intent = new Intent(
+                ApplicationProvider.getApplicationContext(),
+                OrganizerShareQR.class);
+        intent.putExtra("EventId", "navigation-test-event");
+        intent.putExtra("ParentActivity", "OrganizerReuseQR");
+
+        try (ActivityScenario<OrganizerShareQR> ignored =
+                     ActivityScenario.launch(intent)) {
+            pressBack();
             onView(withId(R.id.organizerHome))
                     .check(matches(isDisplayed()));
         }
@@ -122,6 +141,10 @@ public class OrganizerNavigationTest {
 
             onView(withId(openButton)).perform(click());
             onView(withId(childView)).check(matches(isDisplayed()));
+            if (openButton == R.id.shareQR) {
+                onView(withId(R.id.cancelButton))
+                        .check(matches(withText("Back")));
+            }
 
             if (useSystemBack) {
                 pressBack();

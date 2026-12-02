@@ -29,6 +29,7 @@ public class OrganizerNewOrReuseQR extends AppCompatActivity {
     private Uri selectedImage;
 
     private EventRepository eventRepository;
+    private boolean discardingDraft;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -118,6 +119,10 @@ public class OrganizerNewOrReuseQR extends AppCompatActivity {
      * Removes the unfinished draft before returning home.
      */
     private void discardDraftAndOpenHome() {
+        if (discardingDraft) {
+            return;
+        }
+        discardingDraft = true;
         setNavigationEnabled(false);
 
         discardDraft(() -> {
@@ -138,6 +143,10 @@ public class OrganizerNewOrReuseQR extends AppCompatActivity {
      * Removes the unfinished draft before returning to event creation.
      */
     private void discardDraftAndOpenAddEvent() {
+        if (discardingDraft) {
+            return;
+        }
+        discardingDraft = true;
         setNavigationEnabled(false);
 
         discardDraft(() -> {
@@ -164,6 +173,7 @@ public class OrganizerNewOrReuseQR extends AppCompatActivity {
                     Toast.makeText(this,
                             "Couldn't discard event draft; please try again",
                             Toast.LENGTH_LONG).show();
+                    discardingDraft = false;
                     setNavigationEnabled(true);
                 });
     }

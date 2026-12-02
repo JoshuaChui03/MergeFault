@@ -57,6 +57,12 @@ public class OrganizerShareQR extends AppCompatActivity {
         eventId = intent.getStringExtra("EventId");
         parentActivity = intent.getStringExtra("ParentActivity");
 
+        // QR reuse already finalized the event. This is its completion screen,
+        // whereas an existing event opened from Event Options needs Back.
+        if ("OrganizerReuseQR".equals(parentActivity)) {
+            cancelButton.setText("Done");
+        }
+
         eventMediaRepository = new EventMediaRepository();
 
         loadQrCode(eventMediaRepository.getCheckInQrBytes(eventId), checkInQRImageView, true);
