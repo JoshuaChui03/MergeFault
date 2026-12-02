@@ -41,7 +41,7 @@ public class AttendeeNotifications extends AppCompatActivity {
         notificationsSetText = findViewById(R.id.reuseText);
         cancelButton = findViewById(R.id.cancelButton);
         ImageView logo = findViewById(R.id.imageView);
-        notificationsSetText.setText("Notifications");
+        notificationsSetText.setText(R.string.notifications_title);
 
         adapter = new ArrayAdapter<>(
                 this,

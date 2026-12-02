@@ -60,7 +60,7 @@ public class OrganizerShareQR extends AppCompatActivity {
         // QR reuse already finalized the event. This is its completion screen,
         // whereas an existing event opened from Event Options needs Back.
         if ("OrganizerReuseQR".equals(parentActivity)) {
-            cancelButton.setText("Done");
+            cancelButton.setText(R.string.action_done);
         }
 
         eventMediaRepository = new EventMediaRepository();
@@ -83,7 +83,7 @@ public class OrganizerShareQR extends AppCompatActivity {
                 if (checkInUri != null) {
                     shareQRCode(checkInUri);
                 } else {
-                    Toast.makeText(OrganizerShareQR.this, "Failed to generate QR code image", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(OrganizerShareQR.this, R.string.qr_image_generate_failed, Toast.LENGTH_SHORT).show();
                 }
             }
         });
@@ -95,7 +95,7 @@ public class OrganizerShareQR extends AppCompatActivity {
                 if (promoteUri != null) {
                     shareQRCode(promoteUri);
                 } else {
-                    Toast.makeText(OrganizerShareQR.this, "Failed to generate QR code image", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(OrganizerShareQR.this, R.string.qr_image_generate_failed, Toast.LENGTH_SHORT).show();
                 }
             }
         });
@@ -108,7 +108,7 @@ public class OrganizerShareQR extends AppCompatActivity {
                 if (combinedUri != null) {
                     shareQRCode(combinedUri);
                 } else {
-                    Toast.makeText(OrganizerShareQR.this, "Failed to generate QR code image", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(OrganizerShareQR.this, R.string.qr_image_generate_failed, Toast.LENGTH_SHORT).show();
                 }
             }
         });
@@ -191,7 +191,7 @@ public class OrganizerShareQR extends AppCompatActivity {
 
         } catch (IOException e) {
             e.printStackTrace();
-            Toast.makeText(OrganizerShareQR.this, "Error making QR code: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(OrganizerShareQR.this, getString(R.string.qr_code_creation_failed, e.getMessage()), Toast.LENGTH_SHORT).show();
         }
         return contentUri;
     }
@@ -208,7 +208,7 @@ public class OrganizerShareQR extends AppCompatActivity {
         shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
         // Start the chooser for sharing
-        startActivity(Intent.createChooser(shareIntent, "Share QR Code"));
+        startActivity(Intent.createChooser(shareIntent, getString(R.string.share_qr_chooser_title)));
     }
 
     /**
@@ -230,7 +230,7 @@ public class OrganizerShareQR extends AppCompatActivity {
                     if (bitmap == null) {
                         Toast.makeText(
                                 OrganizerShareQR.this,
-                                "Failed to load QR code image",
+                                R.string.qr_image_load_failed,
                                 Toast.LENGTH_SHORT
                         ).show();
                         return;
@@ -249,7 +249,7 @@ public class OrganizerShareQR extends AppCompatActivity {
                 .addOnFailureListener(error ->
                         Toast.makeText(
                                 OrganizerShareQR.this,
-                                "Failed to load QR code image",
+                                R.string.qr_image_load_failed,
                                 Toast.LENGTH_SHORT
                         ).show()
                 );

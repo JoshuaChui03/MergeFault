@@ -72,7 +72,7 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
         // A new event is not ready to share until QR uploads and the publish
         // command have both succeeded. This screen is a completion step.
         setShareEnabled(false);
-        cancelButton.setText("Finishing setup...");
+        cancelButton.setText(R.string.setup_finishing);
         cancelButton.setEnabled(false);
         homeButton.setEnabled(false);
 
@@ -85,7 +85,7 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
                     .addOnSuccessListener(unused -> {
                         setupCompleted = true;
                         setShareEnabled(true);
-                        cancelButton.setText("Done");
+                        cancelButton.setText(R.string.action_done);
                         cancelButton.setEnabled(true);
                         homeButton.setEnabled(true);
                     })
@@ -99,7 +99,7 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
                 if (checkInUri != null) {
                     shareQRCode(checkInUri);
                 } else {
-                    Toast.makeText(OrganizerGenerateAndShareQR.this, "Failed to generate QR code image", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(OrganizerGenerateAndShareQR.this, R.string.qr_image_generate_failed, Toast.LENGTH_SHORT).show();
                 }
             }
         });
@@ -111,7 +111,7 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
                 if (promoteUri != null) {
                     shareQRCode(promoteUri);
                 } else {
-                    Toast.makeText(OrganizerGenerateAndShareQR.this, "Failed to generate QR code image", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(OrganizerGenerateAndShareQR.this, R.string.qr_image_generate_failed, Toast.LENGTH_SHORT).show();
                 }
             }
         });
@@ -124,7 +124,7 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
                 if (combinedUri != null) {
                     shareQRCode(combinedUri);
                 } else {
-                    Toast.makeText(OrganizerGenerateAndShareQR.this, "Failed to generate QR code image", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(OrganizerGenerateAndShareQR.this, R.string.qr_image_generate_failed, Toast.LENGTH_SHORT).show();
                 }
             }
         });
@@ -154,11 +154,11 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
             Log.e("EventSetup", "Failed to publish event", error);
         }
         setupFailed = true;
-        cancelButton.setText("Discard");
+        cancelButton.setText(R.string.action_discard);
         cancelButton.setEnabled(true);
         homeButton.setEnabled(true);
         Toast.makeText(this,
-                "Event setup failed. Discard the draft to leave.",
+                R.string.event_setup_failed_message,
                 Toast.LENGTH_LONG).show();
     }
 
@@ -171,7 +171,7 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
         } else if (setupFailed) {
             discardUnpublishedDraft();
         } else {
-            Toast.makeText(this, "Finishing event setup", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.event_setup_finishing, Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -184,7 +184,7 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
                 .addOnFailureListener(error -> {
                     Log.e("EventCleanup", "Failed to discard QR draft", error);
                     Toast.makeText(this,
-                            "Couldn't discard event draft; please try again",
+                            R.string.draft_discard_failed,
                             Toast.LENGTH_LONG).show();
                     discardingDraft = false;
                     cancelButton.setEnabled(true);
@@ -315,7 +315,7 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
 
         } catch (IOException e) {
             e.printStackTrace();
-            Toast.makeText(OrganizerGenerateAndShareQR.this, "Error making QR code: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(OrganizerGenerateAndShareQR.this, getString(R.string.qr_code_creation_failed, e.getMessage()), Toast.LENGTH_SHORT).show();
         }
         return contentUri;
     }
@@ -332,6 +332,6 @@ public class OrganizerGenerateAndShareQR extends AppCompatActivity {
         shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
         // Start the chooser for sharing
-        startActivity(Intent.createChooser(shareIntent, "Share QR Code"));
+        startActivity(Intent.createChooser(shareIntent, getString(R.string.share_qr_chooser_title)));
     }
 }

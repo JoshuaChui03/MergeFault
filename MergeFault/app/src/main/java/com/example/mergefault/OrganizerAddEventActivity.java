@@ -202,7 +202,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity
             if (!requiredFieldsSet) {
                 Toast.makeText(
                         getApplicationContext(),
-                        "Please enter all required info",
+                        R.string.required_info_missing,
                         Toast.LENGTH_SHORT
                 ).show();
 
@@ -212,7 +212,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity
             if (!currentTime.before(dateTime.getTime())) {
                 Toast.makeText(
                         getApplicationContext(),
-                        "Selected time has passed",
+                        R.string.ui_selected_time_has_passed,
                         Toast.LENGTH_SHORT
                 ).show();
 
@@ -263,7 +263,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity
      */
     private void leaveEventEditor() {
         if (creationInProgress) {
-            Toast.makeText(this, "Finishing event setup", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.event_setup_finishing, Toast.LENGTH_SHORT).show();
             return;
         }
         finish();
@@ -368,7 +368,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity
                         );
 
         timeText.setText(
-                "Time: " + time
+                getString(R.string.event_field_time, time)
         );
     }
 
@@ -409,7 +409,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity
                         );
 
         dayText.setText(
-                "Day: " + day
+                getString(R.string.event_field_day, day)
         );
     }
 
@@ -421,7 +421,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity
             String selectedPlaceId
     ) {
         addressText.setText(
-                "Address: " + address
+                getString(R.string.event_field_address, address)
         );
 
         location = address;
@@ -436,7 +436,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity
         attendeeLimit = limit;
 
         limitText.setText(
-                "Limit: " + limit
+                getString(R.string.event_field_limit, limit)
         );
     }
 
@@ -448,7 +448,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity
         this.description = description;
 
         descriptionText.setText(
-                "Description: " + description
+                getString(R.string.event_field_description, description)
         );
     }
 
@@ -480,7 +480,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity
 
                     Toast.makeText(
                             OrganizerAddEventActivity.this,
-                            "Failed to create event",
+                            R.string.event_create_failed,
                             Toast.LENGTH_SHORT
                     ).show();
                 });
@@ -530,8 +530,8 @@ public class OrganizerAddEventActivity extends AppCompatActivity
                                 Toast.makeText(
                                         OrganizerAddEventActivity.this,
                                         cleanup.isSuccessful()
-                                                ? "Failed to save event poster; please try again"
-                                                : "Failed to save poster and clean up draft",
+                                                ? R.string.event_poster_save_failed
+                                                : R.string.event_poster_cleanup_failed,
                                         Toast.LENGTH_LONG
                                 ).show();
                             });

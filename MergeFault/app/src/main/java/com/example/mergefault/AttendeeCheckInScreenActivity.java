@@ -71,7 +71,7 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
                     if (event == null) {
                         Toast.makeText(
                                 getApplicationContext(),
-                                "No event detected",
+                                R.string.event_not_detected,
                                 Toast.LENGTH_SHORT
                         ).show();
 
@@ -103,7 +103,7 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
                         checkInButton.setEnabled(false);
                         Toast.makeText(
                                 getApplicationContext(),
-                                "This event has expired.",
+                                R.string.event_expired,
                                 Toast.LENGTH_SHORT
                         ).show();
                     }
@@ -163,7 +163,7 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
                 // Permission granted, start location retrieval
                 getLocation();
             } else {
-                Toast.makeText(this, "Do not have permission to access location. Please check in settings.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.location_access_denied_message, Toast.LENGTH_SHORT).show();
             }
         }
     }
@@ -194,7 +194,7 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
                         } else {
                             Toast.makeText(
                                     this,
-                                    "Unable to determine current location",
+                                    R.string.ui_unable_to_determine_current_location,
                                     Toast.LENGTH_SHORT
                             ).show();
                         }
@@ -202,7 +202,7 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
                     .addOnFailureListener(this, e -> {
                         Toast.makeText(
                                 this,
-                                "Failed to get location: " + e.getMessage(),
+                                getString(R.string.location_lookup_failed, e.getMessage()),
                                 Toast.LENGTH_SHORT
                         ).show();
                     });
@@ -244,14 +244,14 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
                     if (checkedIn) {
                         Toast.makeText(
                                 getApplicationContext(),
-                                "Successfully Checked In",
+                                R.string.checkin_success,
                                 Toast.LENGTH_SHORT
                         ).show();
                         SendNotificationToOrganizer();
                     } else {
                         Toast.makeText(
                                 getApplicationContext(),
-                                "Error: You have not signed up to this event",
+                                R.string.checkin_signup_required,
                                 Toast.LENGTH_SHORT
                         ).show();
                     }
@@ -269,7 +269,7 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
 
                     Toast.makeText(
                             getApplicationContext(),
-                            "Unable to check in",
+                            R.string.checkin_failed,
                             Toast.LENGTH_SHORT
                     ).show();
                 });

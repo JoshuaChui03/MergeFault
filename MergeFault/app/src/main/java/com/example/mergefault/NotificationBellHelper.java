@@ -14,7 +14,7 @@ public final class NotificationBellHelper {
 
     public static void bind(ImageView bell) {
         bell.setImageResource(R.drawable.notifbell_plain);
-        bell.setContentDescription("Notifications");
+        bell.setContentDescription(bell.getContext().getString(R.string.notifications_title));
         BellListener listener = new BellListener(bell);
         bell.addOnAttachStateChangeListener(listener);
         if (bell.isAttachedToWindow()) {
@@ -41,7 +41,8 @@ public final class NotificationBellHelper {
                 bell.setImageResource(unread
                         ? R.drawable.notifbell : R.drawable.notifbell_plain);
                 bell.setContentDescription(unread
-                        ? "Notifications, unread" : "Notifications");
+                        ? bell.getContext().getString(R.string.notifications_unread_description)
+                        : bell.getContext().getString(R.string.notifications_title));
             }).addOnSuccessListener(listener -> {
                 if (activeGeneration == generation && bell.isAttachedToWindow()) {
                     registration = listener;

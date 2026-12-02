@@ -56,10 +56,11 @@ public class AdminManageImages extends AppCompatActivity{
                 boolean attendeeProfile = Objects.equals(image[1], "AttendeeProfile");
 
                 new AlertDialog.Builder(AdminManageImages.this)
-                        .setTitle(attendeeProfile ? "Remove Profile Image" : "Remove Event Poster")
-                        .setMessage("Are you sure you want to remove this image?")
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Remove", (dialog, which) -> deleteImage(image))
+                        .setTitle(attendeeProfile ? R.string.remove_profile_image_title
+                                : R.string.remove_event_poster_title)
+                        .setMessage(R.string.confirm_remove_image)
+                        .setNegativeButton(R.string.action_cancel, null)
+                        .setPositiveButton(R.string.action_remove, (dialog, which) -> deleteImage(image))
                         .show();
             }
         });
@@ -106,7 +107,7 @@ public class AdminManageImages extends AppCompatActivity{
                 .addOnSuccessListener(unused ->
                         Toast.makeText(
                                 AdminManageImages.this,
-                                "Image successfully deleted",
+                                R.string.ui_image_successfully_deleted,
                                 Toast.LENGTH_SHORT
                         ).show()
                 )
@@ -119,7 +120,7 @@ public class AdminManageImages extends AppCompatActivity{
 
                     Toast.makeText(
                             AdminManageImages.this,
-                            "Could not delete image",
+                            R.string.ui_could_not_delete_image,
                             Toast.LENGTH_SHORT
                     ).show();
                 });

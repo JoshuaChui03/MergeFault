@@ -54,10 +54,10 @@ public class AdminManageProfiles extends AppCompatActivity{
                 Attendee attendee = attendees.get(position);
 
                 new AlertDialog.Builder(AdminManageProfiles.this)
-                        .setTitle("Remove Profile")
-                        .setMessage("Are you sure you want to remove this profile?")
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Remove", (dialog, which) ->
+                        .setTitle(R.string.ui_remove_profile)
+                        .setMessage(R.string.confirm_remove_profile)
+                        .setNegativeButton(R.string.action_cancel, null)
+                        .setPositiveButton(R.string.action_remove, (dialog, which) ->
                                 deleteAttendee(attendee)
                         )
                         .show();
@@ -112,7 +112,7 @@ public class AdminManageProfiles extends AppCompatActivity{
                 .addOnSuccessListener(unused -> {
                     Toast.makeText(
                             AdminManageProfiles.this,
-                            "Profile deleted successfully",
+                            R.string.profile_delete_success,
                             Toast.LENGTH_SHORT
                     ).show();
                     Log.d("Firestore", "Attendee profile deleted successfully");
@@ -121,7 +121,7 @@ public class AdminManageProfiles extends AppCompatActivity{
                     Log.e("Firestore", "Failed to delete attendee profile", error);
                     Toast.makeText(
                             AdminManageProfiles.this,
-                            "Could not delete profile",
+                            R.string.ui_could_not_delete_profile,
                             Toast.LENGTH_SHORT
                     ).show();
                 });

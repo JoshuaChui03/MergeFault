@@ -51,21 +51,21 @@ public class AddDescriptionFragment extends DialogFragment {
         AlertDialog.Builder builder = new AlertDialog.Builder((getContext()));
         return builder
                 .setView(view)
-                .setTitle("Add a Description")
-                .setNegativeButton("Cancel", new DialogInterface.OnClickListener() {
+                .setTitle(R.string.ui_add_a_description)
+                .setNegativeButton(R.string.action_cancel, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
 
                     }
                 })
-                .setPositiveButton("Add", new DialogInterface.OnClickListener() {
+                .setPositiveButton(R.string.action_add, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         if (!editDescription.getText().toString().equals("")) {
                             String description = editDescription.getText().toString();
                             listener.addDescription(description);
                         } else {
-                            Toast.makeText(getContext(), "Invalid Description", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(getContext(), R.string.invalid_description, Toast.LENGTH_SHORT).show();
                         }
                     }
                 })

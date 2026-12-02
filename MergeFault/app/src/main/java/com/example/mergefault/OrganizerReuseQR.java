@@ -66,7 +66,7 @@ public class OrganizerReuseQR extends AppCompatActivity {
                     if (selectedImage == null) {
                         Toast.makeText(
                                 OrganizerReuseQR.this,
-                                "Event poster is unavailable",
+                                R.string.event_poster_unavailable,
                                 Toast.LENGTH_SHORT
                         ).show();
                         return;
@@ -98,7 +98,7 @@ public class OrganizerReuseQR extends AppCompatActivity {
                     .addOnFailureListener(error -> {
                         Log.e("EventCleanup", "Failed to delete draft event", error);
                         Toast.makeText(this,
-                                "Couldn't discard event draft; please try again",
+                                R.string.draft_discard_failed,
                                 Toast.LENGTH_LONG).show();
                         operationInProgress = false;
                         setInteractionEnabled(true);
@@ -148,7 +148,7 @@ public class OrganizerReuseQR extends AppCompatActivity {
 
                     Toast.makeText(
                             OrganizerReuseQR.this,
-                            "Failed to load reusable QR codes",
+                            R.string.qr_reuse_load_failed,
                             Toast.LENGTH_SHORT
                     ).show();
                 });
@@ -224,7 +224,7 @@ public class OrganizerReuseQR extends AppCompatActivity {
 
                                     Toast.makeText(
                                             OrganizerReuseQR.this,
-                                            "Failed to reuse QR code",
+                                            R.string.qr_reuse_failed,
                                             Toast.LENGTH_SHORT
                                     ).show();
 

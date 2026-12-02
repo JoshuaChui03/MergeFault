@@ -90,14 +90,13 @@ public class AdminManageEvents extends AppCompatActivity{
                 Event selectedEvent = eventDataList.get(position);
 
                 new AlertDialog.Builder(AdminManageEvents.this)
-                        .setTitle("Delete event?")
+                        .setTitle(R.string.ui_delete_event)
                         .setMessage(
-                                "Are you sure you want to delete \"" +
-                                        selectedEvent.getEventName() +
-                                        "\"?"
+                                getString(R.string.admin_confirm_delete_event,
+                                        selectedEvent.getEventName())
                         )
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton("Delete", (dialog, which) ->
+                        .setNegativeButton(R.string.action_cancel, null)
+                        .setPositiveButton(R.string.action_delete, (dialog, which) ->
                                 eventRepository
                                         .deleteEventForAdminDebug(selectedEvent.getEventID())
                                         .addOnFailureListener(e ->

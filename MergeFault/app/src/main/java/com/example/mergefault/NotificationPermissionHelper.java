@@ -39,18 +39,16 @@ public final class NotificationPermissionHelper {
     /** Explain why a signed-up attendee or organizer may not see push alerts. */
     public static void showDisabledToast(Context context) {
         Toast.makeText(context,
-                "Android alerts are off; updates are still saved in the app",
+                R.string.android_alerts_disabled_toast,
                 Toast.LENGTH_LONG).show();
     }
 
     /** Only the user can change the Android system notification permission. */
     public static void showSettingsDialog(Activity activity) {
         new AlertDialog.Builder(activity)
-                .setTitle("Android notifications are off")
-                .setMessage("In-app notification history still works. "
-                        + "To see system alerts, enable notifications for MergeFault "
-                        + "in Android Settings.")
-                .setPositiveButton("Open Settings", (dialog, which) -> {
+                .setTitle(R.string.ui_android_notifications_are_off)
+                .setMessage(R.string.android_notifications_disabled_message)
+                .setPositiveButton(R.string.ui_open_settings, (dialog, which) -> {
                     Intent intent;
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
@@ -62,7 +60,7 @@ public final class NotificationPermissionHelper {
                     }
                     activity.startActivity(intent);
                 })
-                .setNegativeButton("Not now", null)
+                .setNegativeButton(R.string.ui_not_now, null)
                 .show();
     }
 }

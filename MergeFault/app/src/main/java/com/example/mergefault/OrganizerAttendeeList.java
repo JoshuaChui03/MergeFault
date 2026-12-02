@@ -71,11 +71,11 @@ public class OrganizerAttendeeList extends AppCompatActivity{
                         attendeeArrayAdapter.notifyDataSetChanged();
 
                         checkInText.setText(
-                                "Check-in Count: " + checkInCount
-                        );
+                                getString(R.string.checkin_count_label, checkInCount)
+        );
                         signUpText.setText(
-                                "Sign-up Count: " + signUpCount
-                        );
+                                getString(R.string.signup_count_label, signUpCount)
+        );
                     }
 
                     @Override

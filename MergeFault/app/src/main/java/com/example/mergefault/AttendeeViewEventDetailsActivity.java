@@ -39,15 +39,15 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
                 .addOnSuccessListener(unused -> {
                     notifySwitch.setEnabled(true);
                     Toast.makeText(this, enabled
-                                    ? "Event notifications enabled"
-                                    : "Event notifications disabled",
+                                    ? R.string.event_notification_enabled
+                                    : R.string.event_notification_disabled,
                             Toast.LENGTH_SHORT).show();
                 })
                 .addOnFailureListener(error -> {
                     notifySwitch.setChecked(!enabled);
                     notifySwitch.setEnabled(true);
                     Log.e("Notifications", "Failed to update preference", error);
-                    Toast.makeText(this, "Unable to update notification setting",
+                    Toast.makeText(this, R.string.ui_unable_to_update_notification_setting,
                             Toast.LENGTH_SHORT).show();
                 });
     }
@@ -82,7 +82,7 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
                     if (event == null) {
                         Toast.makeText(
                                 AttendeeViewEventDetailsActivity.this,
-                                "Event could not be found",
+                                R.string.event_not_found,
                                 Toast.LENGTH_SHORT
                         ).show();
                         return;
@@ -110,7 +110,7 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
 
                     Toast.makeText(
                             AttendeeViewEventDetailsActivity.this,
-                            "Failed to load event",
+                            R.string.event_load_failed,
                             Toast.LENGTH_SHORT
                     ).show();
                 });
@@ -135,7 +135,7 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
                 })
                 .addOnFailureListener(error -> {
                     Log.e("Notifications", "Failed to load event preference", error);
-                    Toast.makeText(this, "Could not load notification setting",
+                    Toast.makeText(this, R.string.ui_could_not_load_notification_setting,
                             Toast.LENGTH_SHORT).show();
                 });
 
@@ -160,7 +160,7 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
                         .addOnSuccessListener(unused -> {
                             Toast.makeText(
                                     getApplicationContext(),
-                                    "Withdrew sign up",
+                                    R.string.ui_withdrew_sign_up,
                                     Toast.LENGTH_SHORT
                             ).show();
 
@@ -178,7 +178,7 @@ public class AttendeeViewEventDetailsActivity extends AppCompatActivity {
 
                             Toast.makeText(
                                     getApplicationContext(),
-                                    "Unable to withdraw from event",
+                                    R.string.withdraw_failed,
                                     Toast.LENGTH_SHORT
                             ).show();
                         });

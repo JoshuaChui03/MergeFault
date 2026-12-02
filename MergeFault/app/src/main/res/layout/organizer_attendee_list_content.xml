@@ -9,7 +9,7 @@
         android:id="@+id/pfpImageView"
         android:layout_width="116dp"
         android:layout_height="96dp"
-        android:contentDescription="pfp"
+        android:contentDescription="@string/profile_picture_description"
         android:padding="30dp"
         android:scaleType="fitXY"
         android:src="@drawable/pfp"
@@ -24,7 +24,7 @@
         android:padding="30dp"
         android:paddingStart="8dp"
         android:paddingEnd="70dp"
-        android:text="Name"
+        android:text="@string/field_name"
         android:textColor="#575656"
         android:textSize="20sp"
         android:textStyle="bold|italic" />
@@ -44,7 +44,7 @@
         android:layout_width="62dp"
         android:layout_height="60dp"
         android:padding="15dp"
-        android:text="Yes"
+        android:text="@string/yes"
         android:textColor="#575656"
         android:textSize="20sp"
         android:textStyle="bold|italic" />

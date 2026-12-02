@@ -90,22 +90,22 @@ public class OrganizerEditEventActivity extends AppCompatActivity
         setContentView(R.layout.organizer_add_event_details);
 
         editAddressButton = findViewById(R.id.locationSetButton);
-        editAddressButton.setText("Edit Location");
+        editAddressButton.setText(R.string.edit_location);
 
         editTimeButton = findViewById(R.id.timeSetButton);
-        editTimeButton.setText("Edit Time");
+        editTimeButton.setText(R.string.edit_time);
 
         editDateButton = findViewById(R.id.datSetButton);
-        editDateButton.setText("Edit Day");
+        editDateButton.setText(R.string.edit_day);
 
         editLimitButton = findViewById(R.id.attendeeLimitSetButton);
-        editLimitButton.setText("Edit Limit");
+        editLimitButton.setText(R.string.edit_limit);
 
         descriptionButton = findViewById(R.id.descriptionSetButton);
-        descriptionButton.setText("Edit Description");
+        descriptionButton.setText(R.string.edit_description);
 
         editEventButton = findViewById(R.id.createEventButton);
-        editEventButton.setText("Edit Event");
+        editEventButton.setText(R.string.edit_event);
 
         cancelButton = findViewById(R.id.cancelButton);
         homeButton = findViewById(R.id.logoImageView);
@@ -269,7 +269,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity
                     if (loadedEvent == null) {
                         Toast.makeText(
                                 OrganizerEditEventActivity.this,
-                                "Event could not be found",
+                                R.string.event_not_found,
                                 Toast.LENGTH_SHORT
                         ).show();
 
@@ -317,7 +317,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity
 
                     Toast.makeText(
                             OrganizerEditEventActivity.this,
-                            "Failed to load event",
+                            R.string.event_load_failed,
                             Toast.LENGTH_SHORT
                     ).show();
                 });
@@ -334,43 +334,33 @@ public class OrganizerEditEventActivity extends AppCompatActivity
         }
 
         addressText.setText(
-                "Address: " + location
+                getString(R.string.event_field_address, location)
         );
 
         dayText.setText(
-                "Day: "
-                        + DateFormat
-                        .getDateInstance(
-                                DateFormat.MEDIUM
-                        )
-                        .format(
-                                dateTime.getTime()
-                        )
+                getString(R.string.event_field_day,
+                        DateFormat.getDateInstance(DateFormat.MEDIUM)
+                                .format(dateTime.getTime()))
         );
 
         timeText.setText(
-                "Time: "
-                        + DateFormat
-                        .getPatternInstance(
-                                DateFormat.HOUR24_MINUTE
-                        )
-                        .format(
-                                dateTime.getTime()
-                        )
+                getString(R.string.event_field_time,
+                        DateFormat.getPatternInstance(DateFormat.HOUR24_MINUTE)
+                                .format(dateTime.getTime()))
         );
 
         if (attendeeLimit != null) {
             limitText.setText(
-                    "Limit: " + attendeeLimit
+                    getString(R.string.event_field_limit, attendeeLimit)
             );
         } else {
             limitText.setText(
-                    "Attendee Limit: None"
+                    R.string.ui_attendee_limit_none
             );
         }
 
         descriptionText.setText(
-                "Description: " + description
+                getString(R.string.event_field_description, description)
         );
 
         eventNameEditText.setText(
@@ -471,7 +461,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity
                         );
 
         timeText.setText(
-                "Time: " + time
+                getString(R.string.event_field_time, time)
         );
     }
 
@@ -510,7 +500,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity
                         );
 
         dayText.setText(
-                "Day: " + day
+                getString(R.string.event_field_day, day)
         );
     }
 
@@ -526,7 +516,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity
         }
 
         addressText.setText(
-                "Address: " + address
+                getString(R.string.event_field_address, address)
         );
 
         location = address;
@@ -542,11 +532,11 @@ public class OrganizerEditEventActivity extends AppCompatActivity
 
         if (limit != null) {
             limitText.setText(
-                    "Limit: " + limit
+                    getString(R.string.event_field_limit, limit)
             );
         } else {
             limitText.setText(
-                    "Attendee Limit: None"
+                    R.string.ui_attendee_limit_none
             );
         }
     }
@@ -562,7 +552,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity
                 description;
 
         descriptionText.setText(
-                "Description: " + description
+                getString(R.string.event_field_description, description)
         );
     }
 
@@ -574,7 +564,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity
         if (event == null) {
             Toast.makeText(
                     getApplicationContext(),
-                    "Event is still loading",
+                    R.string.ui_event_is_still_loading,
                     Toast.LENGTH_SHORT
             ).show();
 
@@ -593,7 +583,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity
 
             Toast.makeText(
                     getApplicationContext(),
-                    "Please enter all required info",
+                    R.string.required_info_missing,
                     Toast.LENGTH_SHORT
             ).show();
 
@@ -686,7 +676,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity
 
                     Toast.makeText(
                             OrganizerEditEventActivity.this,
-                            "Failed to update event",
+                            R.string.event_update_failed,
                             Toast.LENGTH_SHORT
                     ).show();
                 });

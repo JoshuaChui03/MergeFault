@@ -44,7 +44,7 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                         } else {
                             Toast.makeText(
                                     getApplicationContext(),
-                                    "Profile update failed",
+                                    R.string.ui_profile_update_failed,
                                     Toast.LENGTH_SHORT
                             ).show();
                             refreshHome();
@@ -90,7 +90,7 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                                 && resultCode != 2) {
                             Toast.makeText(
                                     getApplicationContext(),
-                                    "Scan failed",
+                                    R.string.ui_scan_failed,
                                     Toast.LENGTH_SHORT
                             ).show();
                         }
@@ -133,7 +133,7 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                     Intent intent = new Intent(AttendeeHomeActivity.this, AttendeeSignedUpEventsActivity.class);
                     startActivity(intent);
                 } else {
-                    Toast.makeText(getApplicationContext(),"You have no profile", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(getApplicationContext(),R.string.profile_missing_message, Toast.LENGTH_SHORT).show();
                 }
             }
         });
@@ -146,7 +146,7 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                     Intent intent = new Intent(AttendeeHomeActivity.this, AttendeeBrowsePostedEventsActivity.class);
                     startActivity(intent);
                 } else {
-                    Toast.makeText(getApplicationContext(),"You have no profile", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(getApplicationContext(),R.string.profile_missing_message, Toast.LENGTH_SHORT).show();
                 }
             }
         });
@@ -170,7 +170,7 @@ public class AttendeeHomeActivity extends AppCompatActivity {
                     intent.putExtra("parentActivity", "AttendeeHome");
                     qrScannerLauncher.launch(intent);
                 } else {
-                    Toast.makeText(getApplicationContext(),"You have no profile", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(getApplicationContext(),R.string.profile_missing_message, Toast.LENGTH_SHORT).show();
                 }
             }
         });

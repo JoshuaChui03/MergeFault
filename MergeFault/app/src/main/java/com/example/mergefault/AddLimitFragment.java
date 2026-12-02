@@ -53,21 +53,21 @@ public class AddLimitFragment extends DialogFragment {
         AlertDialog.Builder builder = new AlertDialog.Builder((getContext()));
         return builder
                 .setView(view)
-                .setTitle("Add a Limit")
-                .setNegativeButton("Cancel", new DialogInterface.OnClickListener() {
+                .setTitle(R.string.ui_add_a_limit)
+                .setNegativeButton(R.string.action_cancel, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
 
                     }
                 })
-                .setPositiveButton("Add", new DialogInterface.OnClickListener() {
+                .setPositiveButton(R.string.action_add, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         if (!editLimit.getText().toString().equals("")) {
                             Integer Limit = Integer.parseInt(editLimit.getText().toString());
                             listener.addLimit(Limit);
                         } else {
-                            Toast.makeText(getContext(), "Invalid Limit", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(getContext(), R.string.invalid_limit, Toast.LENGTH_SHORT).show();
                         }
                     }
                 })

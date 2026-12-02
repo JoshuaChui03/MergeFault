@@ -96,7 +96,7 @@ public class AdminHomeActivity extends AppCompatActivity{
                 .addOnFailureListener(error -> {
                     exitPending = false;
                     Toast.makeText(this,
-                            "Could not sign out of demo admin. Try again.",
+                            R.string.demo_admin_signout_failed,
                             Toast.LENGTH_LONG).show();
                 });
     }

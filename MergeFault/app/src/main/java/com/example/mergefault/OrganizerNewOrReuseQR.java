@@ -71,7 +71,7 @@ public class OrganizerNewOrReuseQR extends AppCompatActivity {
             if (selectedImage == null) {
                 Toast.makeText(
                         OrganizerNewOrReuseQR.this,
-                        "Event poster is unavailable",
+                        R.string.event_poster_unavailable,
                         Toast.LENGTH_SHORT
                 ).show();
                 return;
@@ -171,7 +171,7 @@ public class OrganizerNewOrReuseQR extends AppCompatActivity {
                 .addOnFailureListener(error -> {
                     Log.e("EventCleanup", "Failed to discard draft", error);
                     Toast.makeText(this,
-                            "Couldn't discard event draft; please try again",
+                            R.string.draft_discard_failed,
                             Toast.LENGTH_LONG).show();
                     discardingDraft = false;
                     setNavigationEnabled(true);

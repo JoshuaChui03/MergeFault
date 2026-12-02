@@ -166,7 +166,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         imageDeletionPending = profileExists;
         imageViewProfile.setImageResource(R.drawable.pfp);
         imageUri = null;
-        Toast.makeText(this, "Picture will be removed when you save",
+        Toast.makeText(this, R.string.profile_picture_removal_pending,
                 Toast.LENGTH_SHORT).show();
     }
 
@@ -236,9 +236,9 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == LOCATION_PERMISSION_REQUEST_CODE) {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                Toast.makeText(this, "Location permission granted", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.ui_location_permission_granted, Toast.LENGTH_SHORT).show();
             } else {
-                Toast.makeText(this, "Location permission denied", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.ui_location_permission_denied, Toast.LENGTH_SHORT).show();
                 geoLocSwitch.setChecked(false);
             }
         }
@@ -310,7 +310,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                 })
                 .addOnFailureListener(error -> {
                     Log.e("Profile", "Could not load attendee profile", error);
-                    Toast.makeText(this, "Could not load profile. Reopen to retry.",
+                    Toast.makeText(this, R.string.profile_load_failed_retry,
                             Toast.LENGTH_SHORT).show();
                     // Keep saving disabled rather than overwrite Firestore
                     // with empty values after a failed read.
@@ -337,17 +337,17 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
 
     private void saveIfReady() {
         if (notificationRequestPending) {
-            Toast.makeText(this, "Finish the notification permission request first",
+            Toast.makeText(this, R.string.notification_permission_pending,
                     Toast.LENGTH_SHORT).show();
             return;
         }
         if (loadingProfile) {
-            Toast.makeText(this, "Wait for profile to load", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.profile_loading_message, Toast.LENGTH_SHORT).show();
             return;
         }
         if (editTextName.getText().toString().trim().isEmpty() ||
                 editTextEmail.getText().toString().trim().isEmpty()) {
-            Toast.makeText(this, "Please enter all required information. Profile not saved.",
+            Toast.makeText(this, R.string.profile_required_fields_missing,
                     Toast.LENGTH_SHORT).show();
             return;
         }
@@ -359,7 +359,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
      */
     private void saveProfile() {
         if (loadingProfile) {
-            Toast.makeText(this, "Wait for profile to load", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.profile_loading_message, Toast.LENGTH_SHORT).show();
             return;
         }
         String url = "https://api.dicebear.com/5.x/pixel-art/png?seed=";
@@ -407,7 +407,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                                         .addOnSuccessListener(this::saveProfileWithImageUrl)
                                         .addOnFailureListener(error -> {
                                             Log.e("ProfileImage", "Failed to upload profile image", error);
-                                            Toast.makeText(this, "Could not upload profile picture",
+                                            Toast.makeText(this, R.string.ui_could_not_upload_profile_picture,
                                                     Toast.LENGTH_SHORT).show();
                                         });
                             })
@@ -416,7 +416,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                 })
                 .addOnFailureListener(error -> {
                     Log.e("FirebaseAuth", "Failed to authenticate attendee", error);
-                    Toast.makeText(this, "Unable to sign in", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, R.string.ui_unable_to_sign_in, Toast.LENGTH_SHORT).show();
                 });
     }
 
@@ -463,7 +463,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                     );
                     Toast.makeText(
                             getApplicationContext(),
-                            "Could not save profile",
+                            R.string.ui_could_not_save_profile,
                             Toast.LENGTH_SHORT
                     ).show();
                 });
@@ -492,7 +492,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                     Log.e("Profile", "Failed to save attendee profile", error);
                     Toast.makeText(
                             getApplicationContext(),
-                            "Could not save profile",
+                            R.string.ui_could_not_save_profile,
                             Toast.LENGTH_SHORT
                     ).show();
                 });
@@ -505,7 +505,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
                     .addOnSuccessListener(unused -> completeProfileSave())
                     .addOnFailureListener(error -> {
                         Log.e("ProfileImage", "Could not remove old profile image", error);
-                        Toast.makeText(this, "Profile saved, but old image cleanup failed",
+                        Toast.makeText(this, R.string.profile_old_image_cleanup_failed,
                                 Toast.LENGTH_LONG).show();
                         setResult(RESULT_OK);
                         finish();
@@ -516,7 +516,7 @@ public class AttendeeEditProfileActivity extends AppCompatActivity {
     }
 
     private void completeProfileSave() {
-        Toast.makeText(this, "Profile saved successfully", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, R.string.profile_save_success, Toast.LENGTH_SHORT).show();
         setResult(RESULT_OK);
         finish();
     }

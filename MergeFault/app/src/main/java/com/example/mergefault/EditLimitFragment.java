@@ -58,21 +58,21 @@ public class EditLimitFragment extends DialogFragment {
         AlertDialog.Builder builder = new AlertDialog.Builder((getContext()));
         return builder
                 .setView(view)
-                .setTitle("Edit Limit")
-                .setNegativeButton("Cancel", new DialogInterface.OnClickListener() {
+                .setTitle(R.string.edit_limit)
+                .setNegativeButton(R.string.action_cancel, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
 
                     }
                 })
-                .setPositiveButton("Finish", new DialogInterface.OnClickListener() {
+                .setPositiveButton(R.string.action_finish, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         if (!editLimit.getText().toString().equals("")) {
                             Integer Limit = Integer.parseInt(editLimit.getText().toString());
                             listener.editLimit(Limit);
                         } else {
-                            Toast.makeText(getContext(), "Invalid Limit", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(getContext(), R.string.invalid_limit, Toast.LENGTH_SHORT).show();
                         }
                     }
                 })

@@ -48,7 +48,7 @@ public class OrganizerEventOptions extends AppCompatActivity {
                     if (loadedEvent == null) {
                         Toast.makeText(
                                 OrganizerEventOptions.this,
-                                "Event could not be found",
+                                R.string.event_not_found,
                                 Toast.LENGTH_SHORT
                         ).show();
                         return;
@@ -73,7 +73,7 @@ public class OrganizerEventOptions extends AppCompatActivity {
 
                     Toast.makeText(
                             OrganizerEventOptions.this,
-                            "Failed to load event",
+                            R.string.event_load_failed,
                             Toast.LENGTH_SHORT
                     ).show();
                 });
@@ -190,7 +190,7 @@ public class OrganizerEventOptions extends AppCompatActivity {
                         .addOnSuccessListener(unused -> {
                             Toast.makeText(
                                     getApplicationContext(),
-                                    "Event Deleted",
+                                    R.string.event_deleted_success,
                                     Toast.LENGTH_SHORT
                             ).show();
 
@@ -214,7 +214,7 @@ public class OrganizerEventOptions extends AppCompatActivity {
 
                             Toast.makeText(
                                     getApplicationContext(),
-                                    "Failed to delete event",
+                                    R.string.event_delete_failed,
                                     Toast.LENGTH_SHORT
                             ).show();
                         });

@@ -82,9 +82,9 @@ public class AttendeeArrayAdapter extends ArrayAdapter<Attendee>{
             checkInCounter.setText(attendee.getCheckInCount().toString());
 
             if (attendee.getCheckedIn()) {
-                checkedInStatus.setText("Yes");
+                checkedInStatus.setText(R.string.yes);
             } else {
-                checkedInStatus.setText("No");
+                checkedInStatus.setText(R.string.answer_no);
             }
 
         } else if (Objects.equals(user, "organizer")){
@@ -98,9 +98,9 @@ public class AttendeeArrayAdapter extends ArrayAdapter<Attendee>{
             checkInCounter.setText(attendee.getCheckInCount().toString());
 
             if (attendee.getCheckedIn()) {
-                checkedInStatus.setText("Yes");
+                checkedInStatus.setText(R.string.yes);
             } else {
-                checkedInStatus.setText("No");
+                checkedInStatus.setText(R.string.answer_no);
             }
 
         } else if (Objects.equals(user, "admin")) {

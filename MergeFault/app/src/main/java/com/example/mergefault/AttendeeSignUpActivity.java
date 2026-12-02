@@ -76,7 +76,7 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
                     if (event == null) {
                         Toast.makeText(
                                 getApplicationContext(),
-                                "No event detected",
+                                R.string.event_not_detected,
                                 Toast.LENGTH_SHORT
                         ).show();
 
@@ -115,7 +115,7 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
                         signUpButton.setEnabled(false);
                         Toast.makeText(
                                 getApplicationContext(),
-                                "This event has expired.",
+                                R.string.event_expired,
                                 Toast.LENGTH_SHORT
                         ).show();
                     }
@@ -200,13 +200,13 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
 
                         Toast.makeText(
                                 getApplicationContext(),
-                                "Signed up successfully!",
+                                R.string.signup_success,
                                 Toast.LENGTH_SHORT
                         ).show();
                     } else {
                         Toast.makeText(
                                 getApplicationContext(),
-                                "Already signed up.",
+                                R.string.ui_already_signed_up,
                                 Toast.LENGTH_SHORT
                         ).show();
                     }
@@ -224,7 +224,7 @@ public class AttendeeSignUpActivity extends AppCompatActivity {
 
                     Toast.makeText(
                             getApplicationContext(),
-                            "Unable to sign up for event",
+                            R.string.signup_failed,
                             Toast.LENGTH_SHORT
                     ).show();
                 });

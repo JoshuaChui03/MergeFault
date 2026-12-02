@@ -119,16 +119,16 @@ public class MainActivity extends AppCompatActivity {
         password.setSingleLine(true);
         password.setInputType(InputType.TYPE_CLASS_TEXT |
                 InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        password.setHint("Demo admin password");
+        password.setHint(R.string.ui_demo_admin_password);
         int padding = (int) (20 * getResources().getDisplayMetrics().density);
         password.setPadding(padding, padding, padding, padding);
 
         new AlertDialog.Builder(this)
-                .setTitle("Demo administrator")
-                .setMessage("Enter the local emulator admin password.")
+                .setTitle(R.string.ui_demo_administrator)
+                .setMessage(R.string.demo_admin_password_prompt)
                 .setView(password)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Unlock", (dialog, which) -> {
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.ui_unlock, (dialog, which) -> {
                     adminLoginPending = true;
                     new DemoAdminRepository()
                             .unlock(password.getText().toString())
@@ -142,8 +142,7 @@ public class MainActivity extends AppCompatActivity {
                             .addOnFailureListener(error -> {
                                 adminLoginPending = false;
                                 Toast.makeText(this,
-                                        "Admin access denied. Check the " +
-                                                "password and local emulators.",
+                                        R.string.admin_access_denied,
                                         Toast.LENGTH_LONG).show();
                                 Log.w("DemoAdmin", "Admin unlock failed", error);
                             });

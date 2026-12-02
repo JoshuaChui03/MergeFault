@@ -48,7 +48,7 @@ public class OrganizerEventNotification extends AppCompatActivity {
                     if (message.isEmpty()) {
                         setText.setVisibility(View.VISIBLE);
                         setText.setText(
-                                "Please enter all required fields."
+                                R.string.ui_please_enter_all_required_fields
                         );
 
                         return;
@@ -91,7 +91,7 @@ public class OrganizerEventNotification extends AppCompatActivity {
 
                     setText.setVisibility(View.VISIBLE);
                     setText.setText(
-                            "Notification sent successfully."
+                            R.string.notification_send_success
                     );
 
                     Log.d(
@@ -102,7 +102,7 @@ public class OrganizerEventNotification extends AppCompatActivity {
                 .addOnFailureListener(error -> {
                     setText.setVisibility(View.VISIBLE);
                     setText.setText(
-                            "Failed to send notification."
+                            R.string.notification_send_failed
                     );
 
                     Log.e(
