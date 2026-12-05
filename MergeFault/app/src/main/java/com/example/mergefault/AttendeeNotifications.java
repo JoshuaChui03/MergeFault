@@ -1,5 +1,6 @@
 package com.example.mergefault;
 
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
@@ -45,10 +46,23 @@ public class AttendeeNotifications extends AppCompatActivity {
 
         adapter = new ArrayAdapter<>(
                 this,
-                android.R.layout.simple_list_item_1,
+                R.layout.notification_list_item,
+                android.R.id.text1,
                 new ArrayList<>()
         );
         notificationsListView.setAdapter(adapter);
+
+        // Keep the list compact, while allowing the complete message to be read.
+        notificationsListView.setOnItemClickListener((parent, view, position, id) -> {
+            String message = adapter.getItem(position);
+            if (message != null) {
+                new AlertDialog.Builder(this)
+                        .setTitle(R.string.notifications_title)
+                        .setMessage(message)
+                        .setPositiveButton(R.string.action_done, null)
+                        .show();
+            }
+        });
 
         notificationRepository = new NotificationRepository();
         loadNotifications();

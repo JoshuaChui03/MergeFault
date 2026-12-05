@@ -1,45 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:minHeight="88dp"
     android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp"
     android:background="#EEECDE">
+
     <ImageView
         android:id="@+id/qrCheckInView"
-        android:layout_width="95dp"
-        android:layout_height="95dp"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
         android:contentDescription="@string/profile_picture_description"
-        android:padding="30dp"
-        android:scaleType="fitXY"
-        android:src="@drawable/qr"
-        android:textColor="#575656"
-        android:textSize="20sp"
-        android:textStyle="bold|italic" />
+        android:padding="4dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/qr" />
 
     <ImageView
         android:id="@+id/qrPromotionView"
-        android:layout_width="95dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
+        android:layout_width="72dp"
+        android:layout_height="72dp"
         android:contentDescription="@string/profile_picture_description"
-        android:padding="30dp"
-        android:scaleType="fitXY"
-        android:src="@drawable/qr"
-        android:textColor="#575656"
-        android:textSize="20sp"
-        android:textStyle="bold|italic" />
+        android:padding="4dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/qr" />
 
     <TextView
         android:id="@+id/eventIdView"
-        android:layout_width="220dp"
-        android:layout_height="match_parent"
-        android:padding="30dp"
-        android:paddingStart="80dp"
-        android:paddingEnd="20dp"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:paddingStart="12dp"
+        android:paddingEnd="8dp"
+        android:maxLines="2"
+        android:ellipsize="end"
         android:text="@string/event_label"
         android:textColor="#575656"
-        android:textSize="23sp"
+        android:textSize="16sp"
         android:textStyle="bold|italic" />
-
 </LinearLayout>

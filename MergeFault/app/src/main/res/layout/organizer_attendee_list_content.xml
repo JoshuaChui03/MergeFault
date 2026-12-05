@@ -1,52 +1,58 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:minHeight="80dp"
     android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp"
     android:background="#EEECDE">
+
     <ImageView
         android:id="@+id/pfpImageView"
-        android:layout_width="116dp"
-        android:layout_height="96dp"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
         android:contentDescription="@string/profile_picture_description"
-        android:padding="30dp"
-        android:scaleType="fitXY"
-        android:src="@drawable/pfp"
-        android:textColor="#575656"
-        android:textSize="20sp"
-        android:textStyle="bold|italic" />
+        android:padding="4dp"
+        android:scaleType="centerCrop"
+        android:src="@drawable/pfp" />
 
     <TextView
         android:id="@+id/nameText"
-        android:layout_width="wrap_content"
-        android:layout_height="95dp"
-        android:padding="30dp"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
         android:paddingStart="8dp"
-        android:paddingEnd="70dp"
+        android:paddingEnd="8dp"
+        android:maxLines="2"
+        android:ellipsize="end"
         android:text="@string/field_name"
         android:textColor="#575656"
-        android:textSize="20sp"
+        android:textSize="16sp"
         android:textStyle="bold|italic" />
 
     <TextView
         android:id="@+id/checkInCountText"
-        android:layout_width="wrap_content"
-        android:layout_height="95dp"
-        android:padding="30dp"
+        android:layout_width="74dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:maxLines="1"
+        android:ellipsize="end"
         android:text="%d"
         android:textColor="#575656"
-        android:textSize="20sp"
+        android:textSize="16sp"
         android:textStyle="bold|italic" />
 
     <TextView
         android:id="@+id/checkedInText"
-        android:layout_width="62dp"
-        android:layout_height="60dp"
-        android:padding="15dp"
+        android:layout_width="74dp"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:maxLines="1"
+        android:ellipsize="end"
         android:text="@string/yes"
         android:textColor="#575656"
-        android:textSize="20sp"
+        android:textSize="16sp"
         android:textStyle="bold|italic" />
-
 </LinearLayout>

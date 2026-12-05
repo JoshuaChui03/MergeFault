@@ -31,8 +31,9 @@
 
     <TextView
         android:id="@+id/checkedInText"
-        android:layout_width="100dp"
+        android:layout_width="74dp"
         android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
         android:gravity="center"
         android:text="Currently
         Checked In?"
@@ -45,7 +46,7 @@
 
     <TextView
         android:id="@+id/checkedInCountText"
-        android:layout_width="102dp"
+        android:layout_width="74dp"
         android:layout_height="wrap_content"
         android:gravity="center"
         android:text="Check-in
@@ -59,7 +60,7 @@
 
     <ListView
         android:id="@+id/myEventListView"
-        android:layout_width="409dp"
+        android:layout_width="0dp"
         android:layout_height="450dp"
         android:layout_marginBottom="100dp"
         android:orientation="horizontal"

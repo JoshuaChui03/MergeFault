@@ -1,29 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:minHeight="80dp"
     android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
     android:background="#EEECDE">
+
     <TextView
         android:id="@+id/eventNameTextView"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:padding="30dp"
-        android:paddingEnd="75dp"
+        android:layout_weight="1.15"
+        android:paddingEnd="8dp"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:gravity="center_vertical"
         android:text="@string/event_name"
         android:textColor="#575656"
-        android:textSize="20sp"
+        android:textSize="18sp"
         android:textStyle="bold|italic" />
 
     <TextView
         android:id="@+id/organizerText"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:padding="30dp"
-        android:paddingEnd="75dp"
+        android:layout_weight="1"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:gravity="center_vertical"
         android:text="@string/organizer_title"
         android:textColor="#575656"
-        android:textSize="20sp"
+        android:textSize="16sp"
         android:textStyle="bold|italic" />
 </LinearLayout>
