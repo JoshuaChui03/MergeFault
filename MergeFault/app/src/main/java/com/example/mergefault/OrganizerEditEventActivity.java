@@ -1,6 +1,5 @@
 package com.example.mergefault;
 
-import android.app.Activity;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
@@ -29,14 +28,12 @@ import com.example.mergefault.data.EventMediaRepository;
 import com.example.mergefault.data.EventRepository;
 import com.google.android.gms.tasks.Task;
 import com.google.firebase.functions.FirebaseFunctionsException;
-import com.google.android.libraries.places.api.model.Place;
-import com.google.android.libraries.places.widget.Autocomplete;
-import com.google.android.libraries.places.widget.model.AutocompleteActivityMode;
+import com.google.android.libraries.places.api.model.AutocompletePrediction;
+import com.google.android.libraries.places.widget.PlaceAutocomplete;
+import com.google.android.libraries.places.widget.PlaceAutocompleteActivity;
 import com.squareup.picasso.Picasso;
 
-import java.util.Arrays;
 import java.util.Calendar;
-import java.util.List;
 
 /**
  * Activity where an organizer edits an existing event.
@@ -178,20 +175,12 @@ public class OrganizerEditEventActivity extends AppCompatActivity
                 )
         );
 
+        // Use Autocomplete (New), matching OrganizerAddEventActivity.
+        // The older Autocomplete overlay relies on the retired Places API (Legacy).
         editAddressButton.setOnClickListener(v -> {
-            List<Place.Field> fields =
-                    Arrays.asList(
-                            Place.Field.ID,
-                            Place.Field.DISPLAY_NAME
-                    );
-
             Intent intent =
-                    new Autocomplete.IntentBuilder(
-                            AutocompleteActivityMode.OVERLAY,
-                            fields
-                    ).build(
-                            OrganizerEditEventActivity.this
-                    );
+                    new PlaceAutocomplete.IntentBuilder()
+                            .build(OrganizerEditEventActivity.this);
 
             startAutocomplete.launch(intent);
         });
@@ -382,27 +371,26 @@ public class OrganizerEditEventActivity extends AppCompatActivity
             registerForActivityResult(
                     new ActivityResultContracts.StartActivityForResult(),
                     result -> {
-                        if (result.getResultCode()
-                                != Activity.RESULT_OK) {
+                        Intent intent = result.getData();
+
+                        if (intent == null
+                                || result.getResultCode()
+                                != PlaceAutocompleteActivity.RESULT_OK) {
+                            // The organizer cancelled or Places returned no selection.
+                            // Preserve the event's existing address and place ID.
                             return;
                         }
 
-                        Intent intent =
-                                result.getData();
+                        AutocompletePrediction prediction =
+                                PlaceAutocomplete.getPredictionFromIntent(intent);
 
-                        if (intent == null) {
+                        if (prediction == null) {
                             return;
                         }
-
-                        Place place =
-                                Autocomplete
-                                        .getPlaceFromIntent(
-                                                intent
-                                        );
 
                         addAddress(
-                                place.getDisplayName(),
-                                place.getId()
+                                prediction.getFullText(null).toString(),
+                                prediction.getPlaceId()
                         );
                     }
             );
