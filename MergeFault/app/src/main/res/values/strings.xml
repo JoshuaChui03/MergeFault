@@ -45,6 +45,13 @@
     <string name="field_phone_number">Phone Number</string>
     <string name="generate_new_qr">Generate New QR</string>
     <string name="geolocation_tracking">Geolocation Tracking</string>
+    <string name="require_on_site_check_in">Require On-Site Check-In (150 m)</string>
+    <string name="event_location_map_marker">Event venue</string>
+    <string name="event_location_lookup_failed">Could not determine the venue coordinates. Try selecting the location again.</string>
+    <string name="checkin_location_inaccurate">Your GPS accuracy is too low for on-site check-in. Try again with precise location enabled.</string>
+    <string name="checkin_location_stale">Could not get a recent location. Try again.</string>
+    <string name="checkin_event_location_missing">This event needs its check-in location configured by the organizer.</string>
+    <string name="checkin_outside_radius">You are %1$d m from the venue. Move within %2$d m to check in.</string>
     <string name="manage_events">Manage Events</string>
     <string name="manage_images">Manage Images</string>
     <string name="manage_profiles">Manage Profiles</string>

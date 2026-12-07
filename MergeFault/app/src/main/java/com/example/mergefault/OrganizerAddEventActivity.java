@@ -27,6 +27,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.fragment.app.DialogFragment;
 
+import com.example.mergefault.data.EventLocationRepository;
 import com.example.mergefault.data.EventMediaRepository;
 import com.example.mergefault.data.EventRepository;
 import com.google.android.libraries.places.api.model.AutocompletePrediction;
@@ -80,6 +81,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity
     private Uri selectedImage;
 
     private EventRepository eventRepository;
+    private EventLocationRepository eventLocationRepository;
     private EventMediaRepository eventMediaRepository;
 
     // Draft creation can finish while Android's notification prompt is open.
@@ -124,6 +126,7 @@ public class OrganizerAddEventActivity extends AppCompatActivity
         homeButton = findViewById(R.id.logoImageView);
 
         eventRepository = new EventRepository();
+        eventLocationRepository = new EventLocationRepository();
         eventMediaRepository = new EventMediaRepository();
 
         homeButton.setOnClickListener(v -> leaveEventEditor());
@@ -234,16 +237,25 @@ public class OrganizerAddEventActivity extends AppCompatActivity
                     placeId
             );
 
-            // Start creating the draft right away. If Android needs to ask for
-            // permission, hold only the transition to the QR setup screen.
-            notificationPermissionPending =
-                    NotificationPermissionHelper.needsPermissionRequest(this);
-            if (notificationPermissionPending) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
-            } else if (!NotificationPermissionHelper.canDisplayNotifications(this)) {
-                NotificationPermissionHelper.showDisabledToast(this);
+            // Resolve the selected Google Place before the backend stores an
+            // on-site-only event. Fail closed if Places cannot provide a center.
+            setCreationInProgress(true);
+            if (Boolean.TRUE.equals(event.getGeoLocOn())) {
+                eventLocationRepository.getCoordinates(this, placeId)
+                        .addOnSuccessListener(coordinates -> {
+                            event.setCheckInLatitude(coordinates.latitude);
+                            event.setCheckInLongitude(coordinates.longitude);
+                            createResolvedEvent(event);
+                        })
+                        .addOnFailureListener(error -> {
+                            setCreationInProgress(false);
+                            Log.e("EventLocation", "Could not resolve venue", error);
+                            Toast.makeText(this, R.string.event_location_lookup_failed,
+                                    Toast.LENGTH_LONG).show();
+                        });
+            } else {
+                createResolvedEvent(event);
             }
-            addEvent(event);
         });
 
         OnBackPressedCallback callback =
@@ -258,6 +270,18 @@ public class OrganizerAddEventActivity extends AppCompatActivity
                 .addCallback(this, callback);
 
         cancelButton.setOnClickListener(v -> leaveEventEditor());
+    }
+
+    /** Starts the normal draft workflow after any required venue lookup. */
+    private void createResolvedEvent(Event event) {
+        notificationPermissionPending =
+                NotificationPermissionHelper.needsPermissionRequest(this);
+        if (notificationPermissionPending) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+        } else if (!NotificationPermissionHelper.canDisplayNotifications(this)) {
+            NotificationPermissionHelper.showDisabledToast(this);
+        }
+        addEvent(event);
     }
 
     /**

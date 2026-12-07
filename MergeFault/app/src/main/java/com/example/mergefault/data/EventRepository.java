@@ -193,6 +193,8 @@ public class EventRepository {
         data.put("eventName", event.getEventName());
         data.put("description", event.getDescription());
         data.put("geoLocOn", event.getGeoLocOn());
+        data.put("checkInLatitude", event.getCheckInLatitude());
+        data.put("checkInLongitude", event.getCheckInLongitude());
 
         return authRepository
                 .getOrCreateUserId()
@@ -270,6 +272,8 @@ public class EventRepository {
         data.put("eventName", event.getEventName());
         data.put("description", event.getDescription());
         data.put("geoLocOn", event.getGeoLocOn());
+        data.put("checkInLatitude", event.getCheckInLatitude());
+        data.put("checkInLongitude", event.getCheckInLongitude());
 
         if (event.getEventPoster() != null) {
             data.put("eventPosterUrl", event.getEventPoster().toString());
@@ -452,6 +456,8 @@ public class EventRepository {
 
         event.setDescription(document.getString("Description"));
         event.setGeoLocOn(document.getBoolean("GeoLocOn"));
+        event.setCheckInLatitude(document.getDouble("CheckInLatitude"));
+        event.setCheckInLongitude(document.getDouble("CheckInLongitude"));
         event.setEventID(document.getId());
 
         Date dateTime = document.getDate("DateTime");
@@ -615,16 +621,23 @@ public class EventRepository {
      * Records an attendee check-in through the trusted callable backend.
      *
      * @param eventId Firestore document ID of the event
-     * @param locationInfo text representation of the attendee's check-in location
+     * @param location recent GPS fix for on-site check-in; null when unrestricted
      * @return a Task containing false when the attendee is not signed up
      */
     public Task<Boolean> checkInAttendee(
             String eventId,
-            String locationInfo
+            android.location.Location location
     ) {
         Map<String, Object> data = new HashMap<>();
         data.put("eventId", eventId);
-        data.put("locationInfo", locationInfo);
+        // Omit the position entirely for events not requiring on-site check-in.
+        if (location != null) {
+            data.put("latitude", location.getLatitude());
+            data.put("longitude", location.getLongitude());
+            data.put("accuracyMeters", location.hasAccuracy()
+                    ? (double) location.getAccuracy() : null);
+            data.put("locationTimeMillis", location.getTime());
+        }
 
         return authRepository
                 .getOrCreateUserId()

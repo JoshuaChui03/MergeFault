@@ -12,6 +12,8 @@ public class Event {
     private String eventName;
     private String location;
     private String placeId;
+    private Double checkInLatitude;
+    private Double checkInLongitude;
     private Calendar dateTime;
     private Integer attendeeLimit;
     private Uri eventPoster;
@@ -201,5 +203,21 @@ public class Event {
      */
     public String getPlaceId() {
         return placeId;
+    }
+
+    public Double getCheckInLatitude() {
+        return checkInLatitude;
+    }
+
+    public void setCheckInLatitude(Double latitude) {
+        this.checkInLatitude = latitude;
+    }
+
+    public Double getCheckInLongitude() {
+        return checkInLongitude;
+    }
+
+    public void setCheckInLongitude(Double longitude) {
+        this.checkInLongitude = longitude;
     }
 }

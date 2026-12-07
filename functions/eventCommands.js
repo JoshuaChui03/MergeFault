@@ -3,6 +3,11 @@ const {deliverNotification} = require("./notificationDelivery");
 const {receivesAttendeeHistory, eligibleAttendee} =
   require("./notificationPolicy");
 const logger = require("firebase-functions/logger");
+const {
+  CHECK_IN_RADIUS_METERS, MAX_ACCURACY_METERS,
+  MAX_LOCATION_AGE_MILLIS, FUTURE_LOCATION_TOLERANCE_MILLIS,
+  isValidCoordinates, distanceMeters,
+} = require("./geofence");
 
 const {FieldValue, getFirestore} = require("firebase-admin/firestore");
 const {getStorage} = require("firebase-admin/storage");
@@ -178,6 +183,17 @@ function parseEditableEventData(data) {
   const dateTimeMillis = requireNumber(data, "dateTimeMillis");
   const geoLocOn = requireBoolean(data, "geoLocOn");
   const attendeeLimit = validateAttendeeLimit(data.attendeeLimit);
+  // Coordinates are resolved from Google Places by the organizer client.
+  // Never enable a location restriction without a valid venue center.
+  let latitude = null;
+  let longitude = null;
+  if (geoLocOn) {
+    latitude = requireNumber(data, "checkInLatitude");
+    longitude = requireNumber(data, "checkInLongitude");
+    if (!isValidCoordinates(latitude, longitude)) {
+      throw new HttpsError("invalid-argument", "Invalid event coordinates.");
+    }
+  }
 
   if (eventName.length > 120) {
     throw new HttpsError(
@@ -207,6 +223,8 @@ function parseEditableEventData(data) {
     Description: description,
     DateTime: new Date(dateTimeMillis),
     GeoLocOn: geoLocOn,
+    CheckInLatitude: latitude,
+    CheckInLongitude: longitude,
     AttendeeLimit: attendeeLimit,
   };
 }
@@ -325,7 +343,12 @@ exports.updateEvent = onCall(async (request) => {
       }
     }
 
-    transaction.update(eventRef, editableData);
+    // The radius is a backend constant, not event data. Remove a legacy
+    // value when an older event is edited.
+    transaction.update(eventRef, {
+      ...editableData,
+      CheckInRadiusMeters: FieldValue.delete(),
+    });
   });
 
   logger.info("Event updated", {
@@ -368,7 +391,11 @@ exports.publishEvent = onCall(async (request) => {
     );
   }
 
-  await eventRef.update({Status: "published"});
+  // Older drafts may still have the redundant pre-refinement radius field.
+  await eventRef.update({
+    Status: "published",
+    CheckInRadiusMeters: FieldValue.delete(),
+  });
 
   logger.info("Event published", {
     eventId,
@@ -569,6 +596,10 @@ exports.prepareQrReuse = onCall(async (request) => {
             "That QR-code ID is already in use by an event.",
         );
       }
+      // Clean up a legacy reservation on retry as well.
+      transaction.update(reusedRef, {
+        CheckInRadiusMeters: FieldValue.delete(),
+      });
     } else {
       transaction.set(reusedRef, {
         Location: draftData.Location || "",
@@ -579,6 +610,10 @@ exports.prepareQrReuse = onCall(async (request) => {
         EventName: draftData.EventName || "",
         Description: draftData.Description || "",
         GeoLocOn: draftData.GeoLocOn === true,
+        CheckInLatitude: Number.isFinite(draftData.CheckInLatitude) ?
+          draftData.CheckInLatitude : null,
+        CheckInLongitude: Number.isFinite(draftData.CheckInLongitude) ?
+          draftData.CheckInLongitude : null,
         OwnerUid: uid,
         EventPoster: null,
         EventID: reusedEventId,
@@ -667,6 +702,7 @@ exports.finalizeQrReuse = onCall(async (request) => {
       EventPoster: eventPosterUrl,
       Status: "published",
       ReuseSourceDraftId: FieldValue.delete(),
+      CheckInRadiusMeters: FieldValue.delete(),
     });
     transaction.delete(draftRef);
     transaction.delete(reusableRef);
@@ -913,14 +949,8 @@ exports.checkInToEvent = onCall(async (request) => {
   const uid = requireAuthenticatedUid(request);
   const eventId = requireString(request.data, "eventId");
   const attendeeId = uid; // Attendee identity is supplied by Firebase Auth.
-  const locationInfo = requireString(request.data, "locationInfo");
-
-  if (locationInfo.length > 250) {
-    throw new HttpsError(
-        "invalid-argument",
-        "locationInfo is too long.",
-    );
-  }
+  // If the event requires on-site check-in, validate the structured location
+  // inside the same transaction that increments attendance.
 
   const db = getFirestore();
   const eventRef = db.collection("events").doc(eventId);
@@ -938,6 +968,53 @@ exports.checkInToEvent = onCall(async (request) => {
 
     if (!membershipSnapshot.exists) {
       return false;
+    }
+
+    const eventData = eventSnapshot.data();
+    let locationInfo = null;
+    if (eventData.GeoLocOn === true) {
+      const eventLatitude = eventData.CheckInLatitude;
+      const eventLongitude = eventData.CheckInLongitude;
+      if (!isValidCoordinates(eventLatitude, eventLongitude)) {
+        throw new HttpsError("failed-precondition",
+            "This event needs its venue location configured before check-in.",
+            {reason: "event-location-missing"});
+      }
+
+      const latitude = request.data && request.data.latitude;
+      const longitude = request.data && request.data.longitude;
+      if (!isValidCoordinates(latitude, longitude)) {
+        throw new HttpsError("invalid-argument",
+            "A valid current location is required for on-site check-in.");
+      }
+
+      const accuracy = request.data && request.data.accuracyMeters;
+      if (typeof accuracy !== "number" || !Number.isFinite(accuracy) ||
+          accuracy < 0 || accuracy > MAX_ACCURACY_METERS) {
+        throw new HttpsError("failed-precondition",
+            "Location accuracy is insufficient. Try again outdoors.",
+            {reason: "inaccurate-location"});
+      }
+      const locationTime = request.data && request.data.locationTimeMillis;
+      const age = Date.now() - locationTime;
+      if (!Number.isSafeInteger(locationTime) ||
+          age > MAX_LOCATION_AGE_MILLIS ||
+          age < -FUTURE_LOCATION_TOLERANCE_MILLIS) {
+        throw new HttpsError("failed-precondition",
+            "Location reading is too old. Try again.",
+            {reason: "stale-location"});
+      }
+
+      const distance = distanceMeters(latitude, longitude,
+          eventLatitude, eventLongitude);
+      // The backend owns the radius; a client-supplied radius is ignored.
+      if (distance > CHECK_IN_RADIUS_METERS) {
+        throw new HttpsError("failed-precondition",
+            "You must be near the event venue to check in.",
+            {reason: "outside-radius", distanceMeters: Math.round(distance),
+              radiusMeters: CHECK_IN_RADIUS_METERS});
+      }
+      locationInfo = `Latitude: ${latitude}, Longitude: ${longitude}`;
     }
 
     const membershipData = membershipSnapshot.data();

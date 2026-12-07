@@ -32,6 +32,9 @@ import com.google.android.gms.tasks.CancellationTokenSource;
 public class AttendeeCheckInScreenActivity extends AppCompatActivity {
     // Request code for location permission
     private static final int LOCATION_PERMISSION_REQUEST_CODE = 1001;
+    // Match geofence.js: at most two minutes old, at most 30 seconds ahead.
+    private static final long MAX_LOCATION_AGE_MILLIS = 120_000L;
+    private static final long FUTURE_LOCATION_TOLERANCE_MILLIS = 30_000L;
     private String eventId;
     private TextView locationText;
     // FusedLocationProviderClient for accessing device location
@@ -42,7 +45,8 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
     private Button cancelButton;
     private TextView descriptionText;
     private EventRepository eventRepository;
-    private String locationInfo = null;
+    private boolean locationRequired = true; // Fail closed until event is loaded.
+    private Location pendingLocation;
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -65,6 +69,7 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
         // Initialize FusedLocationProviderClient
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this);
 
+        checkInButton.setEnabled(false);
         // Load the selected event through the shared event repository.
         eventRepository.getEvent(eventId)
                 .addOnSuccessListener(event -> {
@@ -90,6 +95,8 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
                     Date currentTime = new Date();
 
                     if (currentTime.before(event.getDateTime().getTime())) {
+                        locationRequired = Boolean.TRUE.equals(event.getGeoLocOn());
+                        checkInButton.setEnabled(true);
                         locationText.setText(event.getLocation());
                         descriptionText.setText(event.getDescription());
                         timeText.setText(event.getDateTime().getTime().toString());
@@ -116,13 +123,8 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
                         )
                 );
 
-        // Set click listener for the "Check In" button
-        checkInButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                getLocation();
-            }
-        });
+        // Restricted events request GPS; unrestricted events do not.
+        checkInButton.setOnClickListener(v -> startCheckIn());
 
         // Home remains underneath this screen after the QR scanner completes.
         cancelButton.setOnClickListener(v -> finish());
@@ -133,6 +135,15 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
      * @param view The View that was clicked.
      */
     public void onCheckInButtonClick(View view) {
+        startCheckIn();
+    }
+
+    private void startCheckIn() {
+        if (!locationRequired) {
+            pendingLocation = null;
+            CheckInAttendee();
+            return;
+        }
         // Check for location permission
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -175,11 +186,7 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
         if (ContextCompat.checkSelfPermission(
                 this,
                 Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED ||
-                ContextCompat.checkSelfPermission(
-                        this,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
-                ) == PackageManager.PERMISSION_GRANTED) {
+        ) == PackageManager.PERMISSION_GRANTED) {
 
             CancellationTokenSource cancellationTokenSource =
                     new CancellationTokenSource();
@@ -221,12 +228,30 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
      * @param location the current location of device
      */
     private void recordLocation(Location location) {
-        double latitude = location.getLatitude();
-        double longitude = location.getLongitude();
-
-        locationInfo = "Latitude: " + latitude + ", Longitude: " + longitude;
+        if (!location.hasAccuracy() || location.getAccuracy() > 100f) {
+            Toast.makeText(this, R.string.checkin_location_inaccurate,
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (!isLocationTimestampValid(location.getTime(),
+                System.currentTimeMillis())) {
+            Toast.makeText(this, R.string.checkin_location_stale,
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        pendingLocation = location;
         CheckInAttendee();
 
+    }
+
+    /**
+     * Mirrors the server's inclusive freshness window. A small future tolerance
+     * accounts for clock differences; Math.abs(age) would allow two minutes.
+     */
+    static boolean isLocationTimestampValid(long fixTimeMillis, long nowMillis) {
+        long ageMillis = nowMillis - fixTimeMillis;
+        return ageMillis <= MAX_LOCATION_AGE_MILLIS
+                && ageMillis >= -FUTURE_LOCATION_TOLERANCE_MILLIS;
     }
 
     /**
@@ -238,7 +263,7 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
         eventRepository
                 .checkInAttendee(
                         eventId,
-                        locationInfo
+                        pendingLocation
                 )
                 .addOnSuccessListener(checkedIn -> {
                     if (checkedIn) {
@@ -267,13 +292,48 @@ public class AttendeeCheckInScreenActivity extends AppCompatActivity {
                             error
                     );
 
-                    Toast.makeText(
-                            getApplicationContext(),
-                            R.string.checkin_failed,
-                            Toast.LENGTH_SHORT
-                    ).show();
+                    showCheckInError(error);
                 });
     }
+    /** Shows a clear location restriction error without losing the QR screen. */
+    private void showCheckInError(Exception error) {
+        Throwable cause = error;
+        while (cause != null) {
+            if (cause instanceof com.google.firebase.functions.FirebaseFunctionsException) {
+                com.google.firebase.functions.FirebaseFunctionsException failure =
+                        (com.google.firebase.functions.FirebaseFunctionsException) cause;
+                if (failure.getDetails() instanceof java.util.Map<?, ?>) {
+                    java.util.Map<?, ?> details = (java.util.Map<?, ?>) failure.getDetails();
+                    Object reason = details.get("reason");
+                    if ("outside-radius".equals(reason)) {
+                        Number distance = (Number) details.get("distanceMeters");
+                        Number radius = (Number) details.get("radiusMeters");
+                        if (distance != null && radius != null) {
+                            Toast.makeText(this, getString(R.string.checkin_outside_radius,
+                                    distance.intValue(), radius.intValue()),
+                                    Toast.LENGTH_LONG).show();
+                            return;
+                        }
+                    } else if ("inaccurate-location".equals(reason)
+                            || "stale-location".equals(reason)) {
+                        Toast.makeText(this,
+                                "inaccurate-location".equals(reason)
+                                        ? R.string.checkin_location_inaccurate
+                                        : R.string.checkin_location_stale,
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    } else if ("event-location-missing".equals(reason)) {
+                        Toast.makeText(this, R.string.checkin_event_location_missing,
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                }
+            }
+            cause = cause.getCause();
+        }
+        Toast.makeText(this, R.string.checkin_failed, Toast.LENGTH_LONG).show();
+    }
+
     /**
      * Sends a notification to the organizer of an event using Firebase Cloud Messaging.
      * The notification includes the event name and a message indicating a new check-in for the event.

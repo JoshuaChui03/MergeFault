@@ -24,6 +24,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.fragment.app.DialogFragment;
 
+import com.example.mergefault.data.EventLocationRepository;
 import com.example.mergefault.data.EventMediaRepository;
 import com.example.mergefault.data.EventRepository;
 import com.google.android.gms.tasks.Task;
@@ -83,6 +84,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity
     private Event event;
 
     private EventRepository eventRepository;
+    private EventLocationRepository eventLocationRepository;
     private EventMediaRepository eventMediaRepository;
 
     @Override
@@ -116,6 +118,8 @@ public class OrganizerEditEventActivity extends AppCompatActivity
 
         geoLocSwitch =
                 findViewById(R.id.switch1);
+        // Both the create and edit flows share this form and its on-site label.
+        geoLocSwitch.setText(R.string.require_on_site_check_in);
 
         addressText =
                 findViewById(R.id.locationText);
@@ -142,6 +146,7 @@ public class OrganizerEditEventActivity extends AppCompatActivity
 
         eventRepository =
                 new EventRepository();
+        eventLocationRepository = new EventLocationRepository();
 
         eventMediaRepository =
                 new EventMediaRepository();
@@ -518,6 +523,11 @@ public class OrganizerEditEventActivity extends AppCompatActivity
         );
 
         location = address;
+        // Never reuse coordinates belonging to the previously selected place.
+        if (event != null && !java.util.Objects.equals(placeId, selectedPlaceId)) {
+            event.setCheckInLatitude(null);
+            event.setCheckInLongitude(null);
+        }
         placeId = selectedPlaceId;
     }
 
@@ -615,6 +625,29 @@ public class OrganizerEditEventActivity extends AppCompatActivity
         event.setPlaceId(
                 placeId
         );
+
+        if (Boolean.TRUE.equals(event.getGeoLocOn())) {
+            if (event.getCheckInLatitude() == null
+                    || event.getCheckInLongitude() == null) {
+                editEventButton.setEnabled(false);
+                eventLocationRepository.getCoordinates(this, placeId)
+                        .addOnSuccessListener(coordinates -> {
+                            event.setCheckInLatitude(coordinates.latitude);
+                            event.setCheckInLongitude(coordinates.longitude);
+                            editEvent();
+                        })
+                        .addOnFailureListener(error -> {
+                            editEventButton.setEnabled(true);
+                            Log.e("EventLocation", "Could not resolve venue", error);
+                            Toast.makeText(this, R.string.event_location_lookup_failed,
+                                    Toast.LENGTH_LONG).show();
+                        });
+                return;
+            }
+        } else {
+            event.setCheckInLatitude(null);
+            event.setCheckInLongitude(null);
+        }
 
         editEvent();
     }
