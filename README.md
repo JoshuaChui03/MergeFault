@@ -66,7 +66,7 @@ Use Android Studio with an Android 14 (API 34) emulator, Node.js 22, and the Fir
 From the repository root:
 
 ```bash
-npm --prefix functions install
+npm --prefix functions ci
 cp functions/.env.local.example functions/.env.local
 ```
 
@@ -94,8 +94,8 @@ Start Firebase with `firebase.instrumentation.json` instead of `firebase.local.j
 
 Originally developed for **CMPUT 301, Winter 2024 — Team 48** by:
 
-- Shivansh
 - Joshua
+- Shivansh
 - Howe
 - Ingrid
 - Junhee
