@@ -1,125 +1,108 @@
-# Lotus Events
+# MergeFault
 
-An android application that allows for seamless event signup, check-in and creation. The system relies on QR codes to help check-in to events, to look for certain events through promotional QR codes and even create Administrator functionality. This project is part of the University of Alberta CMPUT 301 course built by students of Team 48 for the Winter 2024 term.
+MergeFault is an Android event-management application built with Java and Firebase. Organizers can create events, generate and share QR codes, and monitor attendance, while attendees can browse events, register, and check in using their phones.
 
-## Running the portfolio demo locally
+Originally developed as **Lotus Events** for a University of Alberta CMPUT 301 team project, it was later refined for portfolio demonstrations with improved validation, geofenced check-in, and automated tests.
 
-MergeFault is showcased with the **Firebase Emulator Suite**, not as a hosted
-Android release. The debug Android app connects to Auth, Firestore, Storage,
-and Cloud Functions running on your machine (`10.0.2.2` from the Android
-emulator). Start all four services from the repository root:
+## Portfolio Demo
 
-```sh
+The portfolio uses edited recordings of Android emulators connected to a shared local Firebase backend. Visitors can watch short feature demos or full walkthroughs. The app is **not publicly hosted**.
+
+## Features
+
+- Event creation, editing, publishing, and deletion
+- Venue search with Google Places, event posters, and attendee limits
+- Separate promotional QR codes for registration and QR codes for check-in
+- QR scanning through the camera or photo gallery
+- Event browsing, attendee registration, and withdrawal
+- Capacity limits and duplicate-registration prevention
+- Optional on-site check-in within **150 metres** of the event venue
+- Organizer attendance lists, check-in counts, and Google Maps visualization
+- Event announcements, registration/check-in notifications, and attendee notification preferences
+- QR code sharing and reuse for eligible deleted events
+- Local administrator tools for managing events, profiles, and images
+
+## How MergeFault Works
+
+MergeFault connects organizers and attendees through a shared Firebase backend.
+
+```text
+Organizer creates and publishes an event
+                  |
+                  v
+Attendees discover events or scan QR codes
+                  |
+                  v
+Attendees register and manage their participation
+                  |
+                  v
+Organizers send announcements and monitor registrations
+                  |
+                  v
+Attendees check in using QR codes
+                  |
+                  v
+Firebase validates registration and optional location restrictions before recording attendance
+```
+
+For restricted events, Firebase checks the reported device location before updating attendance. The organizer can view the 150 m boundary and recorded check-in locations on a map. This is **not continuous tracking**.
+
+## Technology
+
+| Area | Technology |
+| --- | --- |
+| Android app | Java, Android SDK, AndroidX |
+| Backend | Firebase Cloud Functions (Node.js) |
+| Data and files | Cloud Firestore, Firebase Storage |
+| Identity and notifications | Firebase Authentication, Cloud Messaging |
+| Maps and location | Google Places, Google Maps, Android Location Services |
+| QR codes | ZXing |
+| Testing | JUnit, Espresso, Firebase Emulator Suite |
+
+## Local Development
+
+Use Android Studio with an Android 14 (API 34) emulator, Node.js 22, and the Firebase CLI. Configure `google-services.json`, Google Maps/Places API keys, and local demo settings.
+
+From the repository root:
+
+```bash
+npm --prefix functions install
+cp functions/.env.local.example functions/.env.local
+```
+
+Start the local backend:
+
+```bash
 firebase emulators:start --project androideventcheckin-c455e \
   --config firebase.local.json --only auth,firestore,storage,functions
 ```
 
-The local rules (`firestore.demo.rules` and `storage.demo.rules`) preserve
-normal user ownership restrictions. **Debug admin operations require a Firebase
-Authentication custom claim** (`demoAdmin: true`) instead of trusting the screen
-that makes the request. The admin button prompts for a simple **local demo
-password**; a Cloud Function verifies that password against `functions/.env.local`
-and grants the claim to the *existing anonymous UID*. Leaving the admin home
-screen revokes the claim. Neither login nor logout replaces the attendee UID.
+Open `MergeFault/` in Android Studio and run the **debug** build. The admin password gate is for local demos only.
 
-Create the local-only password file once, before starting emulators:
+## Testing
 
-```sh
-cp functions/.env.local.example functions/.env.local
+Tests cover Android workflows, Firebase security rules, and backend geofencing.
+
+```bash
+cd MergeFault
+./gradlew connectedDebugAndroidTest
 ```
 
-The example password is `demo1234`; you can change it inside `.env.local`.
-The file is ignored by Git. Restart the Functions emulator after changing it.
-`AdminTest` uses `demo1234` too; if you change the demo password, update its
-fixture or supply a matching test value before running that suite.
-Enter that password after tapping **Admin** in the debug app. No email sign-in
-or separate Firebase account is required.
+Start Firebase with `firebase.instrumentation.json` instead of `firebase.local.json` before running Android tests. See [`security-tests/README.md`](security-tests/README.md) for other tests.
 
-**Emulator-only safety:** the login callable checks that both the Firebase Auth
-and Firestore emulators are running. It refuses to grant claims in production,
-even if the function is accidentally deployed. The Cloud Functions deletion
-admin overrides now require the same role, as do broad profile/event queries
-and cross-owner image removal. This password is intentionally convenient, not
-production-grade authorization: it has no rate limit, and local emulator data
-is disposable. Never deploy `*.demo.rules` or `*.test.rules` to Firebase.
+## Team
 
-The old fully permissive `*.test.rules` are retained **only for instrumented
-Android tests** that seed and delete arbitrary fixtures. Run those tests with
-`firebase.instrumentation.json` instead of `firebase.local.json`:
+Originally developed for **CMPUT 301, Winter 2024 — Team 48** by:
 
-```sh
-firebase emulators:start --project androideventcheckin-c455e \
-  --config firebase.instrumentation.json --only auth,firestore,storage,functions
-```
+- Shivansh
+- Joshua
+- Howe
+- Ingrid
+- Junhee
+- Ojas
 
-Strict reference rules (`MergeFault/firestore.rules` and
-`MergeFault/storage.rules`) remain in the repository for automated security
-checks and to document what a hosted version would need. They are **not wired
-into the default Firebase deploy configuration**. The production Firebase
-project was previously deployed with restrictive rules; these local demo
-changes do not modify those already deployed rules.
+See the [original project wiki](https://github.com/CMPUT301W24T48/mergeFault/wiki) and [`references.md`](references.md) for documentation and acknowledgments.
 
-To run the two local rules test suites (with existing emulators stopped):
+## License
 
-```sh
-firebase emulators:exec --project demo-mergefault-rules \
-  --config firebase.security-test.json --only firestore,storage \
-  "npm --prefix security-tests test"
-
-firebase emulators:exec --project demo-mergefault-rules \
-  --config firebase.security-test.json --only firestore,storage \
-  "npm --prefix security-tests run test:demo"
-```
-
-Both tests run entirely locally. They verify that ordinary signed-in users
-cannot access administrator lists and deletions without the `demoAdmin` claim.
-For demos, use disposable emulator data and do not distribute the debug APK.
-
-### Documentation
-- <a name ="Documentation" href = "https://github.com/CMPUT301W24T48/mergeFault/wiki">Check out our Wiki for all our documentation.</a>
-## Tech Stack
-
-<div>
-  <img src="https://github.com/devicons/devicon/blob/master/icons/java/java-original-wordmark.svg" title="Java" alt="Java" width="70" height="70"/>&nbsp;
-  <img src="https://github.com/devicons/devicon/blob/master/icons/androidstudio/androidstudio-plain-wordmark.svg" title="AndroidStudio" alt="AndroidStudio" width="70" height="70"/>&nbsp;
-  <img src="https://github.com/devicons/devicon/blob/master/icons/firebase/firebase-plain-wordmark.svg" title="FireBase"  alt="FireBase" width="70" height="70"/>&nbsp;
-
-</div>
-
-## Built By
-<a name="Built-By"></a>
-<table>
-  <tr>
-     <th>CCID</th>
-     <th> GITHUB</th>
-  </tr>
-  <tr>
-    <td>sdutt1</td>
-    <td>Shivansh</td>
-  </tr>
-  <tr>
-    <td>cchui</td>
-    <td>Joshua</td>
-  </tr>
-  <tr>
-    <td>hhzhu1</td>
-    <td>Howe</td>
-  </tr>
-  <tr>
-    <td>idadams</td>
-    <td>Ingrid</td>
-  </tr>
-  <tr>
-    <td>junhee</td>
-    <td>Junhee</td>
-  </tr>
-  <tr>
-    <td>oanand</td>
-    <td>Ojas</td>
-  </tr>
-  
-</table>
-
-<!-- ACKNOWLEDGMENTS -->
-## Acknowledgments
-See `references.md` for all our references
+This project is licensed under the **Apache License 2.0**. See [`LICENSE`](LICENSE) for details.
